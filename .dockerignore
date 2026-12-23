@@ -1,0 +1,18 @@
+# Envie ao builder apenas os arquivos usados por npm ci e next build.
+**
+!package.json
+!package-lock.json
+!next.config.ts
+!postcss.config.mjs
+!tsconfig.json
+!public/
+!public/**
+!src/
+!src/**
+**/.DS_Store
+**/.env*
+**/*.pem
+**/*.key
+**/*.dump
+**/*.sql
+**/node_modules

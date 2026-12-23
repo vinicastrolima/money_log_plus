@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import {
   Bot,
   LoaderCircle,
-  MessageCircle,
   Plus,
   Send,
   ShieldCheck,
@@ -120,7 +120,7 @@ export function FinancialAssistant() {
     if (!storedId) return;
 
     let cancelled = false;
-    setLoadingConversation(true);
+    let finished = false;
 
     void (async () => {
       try {
@@ -165,11 +165,13 @@ export function FinancialAssistant() {
       } catch {
         storeConversationId(null);
       } finally {
+        finished = true;
         if (!cancelled) setLoadingConversation(false);
       }
     })();
 
     return () => {
+      if (!finished) conversationLoadedRef.current = false;
       cancelled = true;
     };
   }, [open]);
@@ -213,7 +215,7 @@ export function FinancialAssistant() {
 
   React.useEffect(() => {
     if (!open) return;
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    messagesEndRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "end" });
   }, [messages, open, sending, loadingConversation]);
 
   const startNewConversation = React.useCallback(() => {
@@ -344,23 +346,24 @@ export function FinancialAssistant() {
 
   return (
     <>
-      {!open && (
-        <button
+      <button
           ref={triggerRef}
           type="button"
-          onClick={() => setOpen(true)}
-          className="fixed bottom-[calc(6.4rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-14 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground shadow-[var(--shadow-float)] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background md:bottom-6 md:right-6"
+          onClick={() => {
+            setLoadingConversation(!conversationLoadedRef.current && Boolean(readStoredConversationId()));
+            setOpen(true);
+          }}
+          className="absolute top-[max(.75rem,env(safe-area-inset-top))] right-[6.9rem] flex size-10 items-center justify-center gap-2 rounded-xl bg-primary-soft text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-2 focus-visible:outline-ring md:static md:mx-auto md:mb-4 md:size-11 lg:mx-4 lg:w-auto"
           aria-label="Abrir assistente financeiro"
           aria-haspopup="dialog"
-          aria-expanded="false"
+          aria-expanded={open}
           aria-controls="financial-assistant-dialog"
         >
-          <MessageCircle size={22} strokeWidth={2.2} />
-          <span className="hidden sm:inline">Pergunte à IA</span>
+          <Sparkles size={19} strokeWidth={2.1} />
+          <span className="hidden lg:inline">Pergunte à IA</span>
         </button>
-      )}
 
-      {open && (
+      {open && createPortal(
         <div
           className="fixed inset-0 z-[55] flex items-end justify-center bg-[var(--overlay)] md:items-end md:justify-end md:bg-transparent md:p-6"
           onMouseDown={(event) => {
@@ -543,7 +546,7 @@ export function FinancialAssistant() {
               </p>
             </form>
           </section>
-        </div>
+        </div>, document.body
       )}
     </>
   );

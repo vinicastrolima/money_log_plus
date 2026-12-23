@@ -18,32 +18,32 @@ export function MonthSwitcher({ year, month0, onChange }: Props) {
 
   return (
     <div
-      className="inline-grid w-full max-w-[15rem] grid-cols-[2.5rem_minmax(7.5rem,1fr)_2.5rem] items-center gap-1 sm:w-auto"
+      className="inline-grid h-11 w-fit max-w-full grid-cols-[2.4rem_minmax(7.1rem,1fr)_2.4rem] items-center rounded-xl border bg-card shadow-xs"
       role="group"
       aria-label="Selecionar mês"
     >
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="icon"
         onClick={() => shift(-1)}
-        className="rounded-xl text-muted shadow-none"
+        className="mx-auto size-9 rounded-lg text-muted shadow-none"
         aria-label="Mês anterior"
       >
         <ChevronLeft size={18} />
       </Button>
       <div
-        className="truncate px-1 text-center text-sm font-semibold text-foreground"
+        className="truncate text-center text-[13px] font-semibold text-foreground"
         aria-live="polite"
       >
         {MONTH_NAMES_PT[month0]} {year}
       </div>
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="icon"
         onClick={() => shift(1)}
-        className="rounded-xl text-muted shadow-none"
+        className="mx-auto size-9 rounded-lg text-muted shadow-none"
         aria-label="Próximo mês"
       >
         <ChevronRight size={18} />

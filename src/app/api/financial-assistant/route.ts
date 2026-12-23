@@ -5,6 +5,7 @@ import {
   persistMemoryFacts,
 } from "@/lib/financial-assistant-memory";
 import { analyzeFinancialSnapshot } from "@/lib/financial-assistant-openai";
+import { isAssistantOriginAllowed } from "@/lib/financial-assistant-origin";
 import { assessFinancialScope } from "@/lib/financial-assistant-scope";
 import { buildFinancialSnapshot } from "@/lib/financial-assistant-summary";
 import {
@@ -215,9 +216,7 @@ async function countUserTurns(
 }
 
 export async function POST(request: Request) {
-  const requestUrl = new URL(request.url);
-  const origin = request.headers.get("origin");
-  if (origin && origin !== requestUrl.origin) {
+  if (!isAssistantOriginAllowed(request)) {
     return errorResponse(403, {
       code: "forbidden",
       error: "Origem da requisição não permitida.",

@@ -1,3 +1,5 @@
+import { apiGate } from "@/lib/api/gate";
+import { NO_STORE_HEADERS } from "@/lib/api/http";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -30,6 +32,19 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const isAuthRoute = request.nextUrl.pathname.startsWith("/login");
+  const gate = apiGate(
+    request.nextUrl.pathname,
+    Boolean(user),
+    request.headers.get("authorization")
+  );
+
+  if (gate === "public" || gate === "allow") return supabaseResponse;
+  if (gate === "unauthorized") {
+    return NextResponse.json(
+      { error: "Não autenticado. Envie Authorization: Bearer <access_token>." },
+      { status: 401, headers: NO_STORE_HEADERS }
+    );
+  }
 
   if (!user && !isAuthRoute) {
     const url = request.nextUrl.clone();

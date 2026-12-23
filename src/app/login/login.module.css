@@ -1,0 +1,115 @@
+.artwork {
+  display: none;
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(2rem, 4.2vw, 5rem);
+  background:
+    radial-gradient(
+      95% 68% at 100% 17%,
+      #8047d9 0%,
+      #3d1b7788 51%,
+      transparent 83%
+    ),
+    linear-gradient(150deg, #150c27, #2c135a 61%, #170d29);
+  color: white;
+  border-radius: 1.8rem;
+}
+@media (min-width: 64rem) {
+  .artwork {
+    display: flex;
+  }
+}
+.artwork::before,
+.artwork::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 50% auto auto 50%;
+  width: 140%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgb(219 191 255 / 12%);
+  box-shadow:
+    0 0 0 4vw rgb(198 154 255 / 3%),
+    0 0 0 8vw rgb(198 154 255 / 3%);
+}
+.artwork::after {
+  width: 90%;
+}
+.illustration {
+  position: relative;
+  margin-block: 4rem;
+  align-self: center;
+  width: min(80%, 25rem);
+  aspect-ratio: 1.45;
+}
+.frontCard,
+.backCard {
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 1.62;
+  border-radius: 6% / 10%;
+  border: 1px solid rgb(238 223 255 / 55%);
+  overflow: hidden;
+  box-shadow: 0 28px 55px -20px rgb(8 0 25 / 50%);
+}
+.backCard {
+  background: linear-gradient(125deg, #c5b1fe, #d7aeff 40%, #976ee5);
+  transform: translate(8%, -8%) rotate(12deg);
+}
+.backCard > div {
+  height: 19%;
+  margin-top: 10%;
+  background: #251440;
+}
+.frontCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 7%;
+  font-size: clamp(0.85rem, 1.35vw, 1.3rem);
+  background: linear-gradient(125deg, #180c34fa, #4f209ff5 60%, #a665fffa);
+  transform: translate(-7%, 8%) rotate(-10deg);
+}
+.frontCard i {
+  width: 1.55em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+}
+.frontCard i + i {
+  margin-left: -0.66em;
+  background: #ceadffcc;
+}
+.chip {
+  width: 13%;
+  aspect-ratio: 1.28;
+  border-radius: 22%;
+  background: linear-gradient(95deg, #ceb580, #fff0c6 55%, #e2b98e);
+  outline: 1px solid #63503366;
+  outline-offset: -0.38em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .illustration {
+    animation: entrance 0.7s cubic-bezier(0.18, 0.81, 0.3, 1) both;
+  }
+  .frontCard {
+    animation: float 7s ease-in-out infinite alternate;
+  }
+}
+@keyframes entrance {
+  from {
+    opacity: 0;
+    transform: translateY(22px) rotate(-6deg);
+  }
+}
+@keyframes float {
+  to {
+    transform: translate(-7%, 4%) rotate(-7deg);
+  }
+}

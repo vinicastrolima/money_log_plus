@@ -1,0 +1,30 @@
+[Unit]
+Description=Money Log Plus (Next.js)
+After=network-online.target money-log-auth.service money-log-rest.service
+Wants=money-log-auth.service money-log-rest.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+User=money-log-plus
+WorkingDirectory=/opt/money-log-plus/current
+Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+EnvironmentFile=/etc/money-log-plus.env
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3217
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+CacheDirectory=money-log-plus
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,10 +1,16 @@
 "use client";
 
-import { TrendingUp, TrendingDown, Target, Wallet } from "lucide-react";
+import Link from "next/link";
+import { EyeOff, Pencil, Target } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import type { DailyBudget } from "@/lib/budget";
-import { formatCurrency } from "@/lib/utils";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
+
+function percentageLabel(percent: number) {
+  if (percent > 999) return ">999%";
+  if (percent > 0 && percent < 1) return "<1%";
+  return `${Math.round(percent)}%`;
+}
 
 export function BudgetPanel({
   budget,
@@ -13,94 +19,111 @@ export function BudgetPanel({
   budget: DailyBudget;
   hideValues?: boolean;
 }) {
-  const envelopePositive = budget.envelope >= 0;
-  const dynamicVsTarget = budget.dailyDynamic - budget.target;
+  const future = budget.daysElapsed === 0;
+  const past = budget.daysRemaining === 0;
+  // Antes de o mês começar, compare os lançamentos com a meta do mês inteiro.
+  const limit = future ? budget.target * budget.daysInMonth : budget.allowedSoFar;
+  const percent = limit > 0 ? (budget.spentDaily / limit) * 100 : 0;
+  const over = !hideValues && budget.spentDaily > limit;
+  const days = future ? budget.daysInMonth : budget.daysElapsed;
+  const dailyBasis = past ? budget.daysInMonth : budget.daysRemaining;
+  const amount = future ? limit : Math.abs(budget.envelope);
+  let amountLabel = past ? "Sobra do mês" : "Disponível até hoje";
+  if (over) amountLabel = "Acima da meta";
+  if (hideValues) amountLabel = "Saldo da meta";
+  if (future) amountLabel = "Meta para o mês";
+  const money = (value: number) => formatCurrency(value, hideValues);
 
   return (
-    <Card className="p-4 sm:p-5">
-      <div className="mb-4 flex items-start gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Wallet size={17} />
-        </div>
-        <div>
-          <h2 className="font-semibold">Orçamento diário</h2>
-          <p className="text-xs text-muted">Sua meta e o valor disponível para os próximos dias</p>
-        </div>
+    <Card className="min-w-0 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-semibold tracking-tight">
+          <Target size={17} className="text-primary" aria-hidden />
+          Orçamento diário
+        </h2>
+        <Link
+          href="/categorias#target"
+          aria-label="Editar meta diária"
+          title="Editar meta diária"
+          className="-m-2 grid size-10 shrink-0 place-items-center rounded-xl text-muted transition-colors hover:bg-primary-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Pencil size={15} aria-hidden />
+        </Link>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        {/* Meta fixa */}
-        <div className="rounded-xl border border-border bg-surface p-4">
-          <div className="flex items-center gap-2 text-sm text-muted">
-            <Target size={16} className="shrink-0" />
-            <span>Meta fixa por dia</span>
-          </div>
-          <p className="mt-2 break-words text-2xl font-semibold tabular-nums">
-            {formatCurrency(budget.target, hideValues)}
+      <div className="relative mx-auto mt-5 grid size-34 place-items-center">
+        <svg
+          viewBox="0 0 120 120"
+          className="absolute inset-0 size-full -rotate-90"
+          fill="none"
+          strokeWidth={9}
+          aria-hidden
+        >
+          <circle cx="60" cy="60" r="54" stroke="var(--surface-strong)" />
+          {!hideValues && percent > 0 && (
+            <circle
+              cx="60"
+              cy="60"
+              r="54"
+              pathLength={100}
+              stroke={over ? "var(--expense)" : "var(--primary)"}
+              strokeLinecap="round"
+              strokeDasharray={100}
+              strokeDashoffset={100 - Math.min(percent, 100)}
+              className="ease-out motion-safe:transition-[stroke-dashoffset] motion-safe:duration-700 starting:[stroke-dashoffset:100]"
+            />
+          )}
+        </svg>
+        {hideValues ? (
+          <EyeOff size={24} className="text-muted" aria-label="Valores ocultos" />
+        ) : (
+          <p className="text-center">
+            <span className="block text-[1.875rem] font-semibold leading-tight tracking-[-0.045em] tabular-nums">
+              {limit > 0 ? percentageLabel(percent) : "—"}
+            </span>
+            <span className="block text-xs text-muted">
+              {limit <= 0 ? "meta zero" : future ? "planejado" : "da meta usada"}
+            </span>
           </p>
-          <p className="mt-1 text-xs text-muted">
-            {formatCurrency(budget.target, hideValues)} × {budget.daysInMonth} dias ={" "}
-            {formatCurrency(budget.target * budget.daysInMonth, hideValues)} no mês
-          </p>
-        </div>
-
-        {/* Dinamico */}
-        <div className="rounded-xl border border-border bg-surface p-4">
-          <div className="flex items-start gap-2 text-sm text-muted">
-            {dynamicVsTarget >= 0 ? (
-              <TrendingUp size={16} className="mt-0.5 shrink-0" />
-            ) : (
-              <TrendingDown size={16} className="mt-0.5 shrink-0" />
-            )}
-            <span>Disponível por dia (saldo ÷ dias restantes)</span>
-          </div>
-          <p
-            className={cn(
-              "mt-2 break-words text-2xl font-semibold tabular-nums",
-              budget.dailyDynamic >= budget.target
-                ? "text-income"
-                : "text-expense"
-            )}
-          >
-            {formatCurrency(budget.dailyDynamic, hideValues)}
-          </p>
-          <p className="mt-1 text-xs text-muted">
-            Saldo {formatCurrency(budget.available, hideValues)} ÷ {budget.daysRemaining} dias
-            restantes
-          </p>
-        </div>
-      </div>
-
-      {/* Envelope com acumulo */}
-      <div
-        className={cn(
-          "mt-3 rounded-xl border p-4",
-          envelopePositive
-            ? "border-income/30 bg-income-bg"
-            : "border-expense/30 bg-expense-bg"
         )}
-      >
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-          <span className="text-sm font-medium">
-            {envelopePositive ? "Você tem acumulado para gastar" : "Você estourou o limite"}
-          </span>
-          <span
-            className={cn(
-              "break-words text-xl font-bold tabular-nums",
-              envelopePositive ? "text-income" : "text-expense"
-            )}
-          >
-            {formatCurrency(budget.envelope, hideValues)}
-          </span>
-        </div>
-        <p className="mt-1 text-xs text-muted">
-          Permitido até hoje ({budget.daysElapsed} {budget.daysElapsed === 1 ? "dia" : "dias"} ×{" "}
-          {formatCurrency(budget.target, hideValues)} ={" "}
-          {formatCurrency(budget.allowedSoFar, hideValues)}) − gastos diários{" "}
-          {formatCurrency(budget.spentDaily, hideValues)}. O que não é gasto
-          acumula para os próximos dias.
-        </p>
       </div>
+
+      <div className="mb-5 mt-3 text-center">
+        <p className={cn(
+          "text-2xl font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere]",
+          over && !future && "text-expense"
+        )}>
+          {money(amount)}
+        </p>
+        <p className="mt-0.5 text-sm text-muted">{amountLabel}</p>
+      </div>
+
+      <dl className="grid gap-2.5 border-t border-border pt-4 text-[13px] leading-5">
+        <Metric label="Meta diária" value={money(budget.target)} />
+        {future ? (
+          <Metric label="Dias do mês" value={String(days)} />
+        ) : (
+          <Metric
+            label={`Meta acumulada · ${days} ${days === 1 ? "dia" : "dias"}`}
+            value={money(limit)}
+          />
+        )}
+        <Metric label={future ? "Gastos diários previstos" : "Gastos diários"} value={money(budget.spentDaily)} />
+        <Metric
+          label={past ? "Saldo médio por dia" : "Saldo por dia"}
+          value={money(budget.dailyDynamic)}
+          hint={`Resultado do mês dividido por ${dailyBasis} ${dailyBasis === 1 ? "dia" : "dias"}`}
+        />
+      </dl>
     </Card>
+  );
+}
+
+function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className="text-muted" title={hint}>{label}</dt>
+      <dd className="max-w-[60%] text-right font-semibold tabular-nums [overflow-wrap:anywhere]">{value}</dd>
+    </div>
   );
 }

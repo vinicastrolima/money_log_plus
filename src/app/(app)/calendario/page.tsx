@@ -7,7 +7,7 @@ import { HideValuesToggle } from "@/components/hide-values-toggle";
 import { MonthSwitcher } from "@/components/month-switcher";
 import { TransactionModal } from "@/components/transaction-modal";
 import { TransactionStatusBadge } from "@/components/transaction-status-badge";
-import { dominantStatus, TX_STATUS } from "@/lib/transaction-status";
+import { dominantStatus, TX_STATUS, TX_STATUS_ORDER } from "@/lib/transaction-status";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -23,12 +23,12 @@ import {
   formatDateBR,
   cn,
 } from "@/lib/utils";
-import type { Transaction } from "@/lib/types";
+import type { Transaction, TxStatus } from "@/lib/types";
 
 interface DayAgg {
   income: number;
   expense: number;
-  daily: number;
+  daily: boolean;
   txs: Transaction[];
 }
 
@@ -53,11 +53,11 @@ export default function CalendarPage() {
     for (const t of monthTxs) {
       const day = parseISODate(t.date).getDate();
       const agg =
-        map.get(day) ?? { income: 0, expense: 0, daily: 0, txs: [] };
+        map.get(day) ?? { income: 0, expense: 0, daily: false, txs: [] };
       if (t.direction === "in") agg.income += t.amount;
       else {
         agg.expense += t.amount;
-        if (t.type === "diaria") agg.daily += t.amount;
+        if (t.type === "diaria") agg.daily = true;
       }
       agg.txs.push(t);
       map.set(day, agg);
@@ -82,7 +82,7 @@ export default function CalendarPage() {
     <div className="space-y-5 sm:space-y-6">
       <PageHeader
         title="Calendário"
-        description="Visualize entradas, saídas e compromissos em cada dia do mês."
+        description="Selecione um dia para consultar ou adicionar transações."
         actions={
           <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap">
             <HideValuesToggle />
@@ -98,184 +98,200 @@ export default function CalendarPage() {
         }
       />
 
-      {loading ? (
-        <CalendarSkeleton />
-      ) : (
-        <div>
-          <p className="mb-2 text-xs text-muted lg:hidden">
-            Arraste horizontalmente para visualizar todos os dias.
-          </p>
-          <div className="card overflow-hidden p-0 shadow-sm">
-            <div className="overflow-x-auto overscroll-x-contain">
-              <div className="min-w-[700px] lg:min-w-0">
-                <div className="grid grid-cols-7 border-b border-border bg-surface">
-                  {WEEKDAYS_PT.map((w) => (
-                    <div
-                      key={w}
-                      className="py-2.5 text-center text-xs font-semibold uppercase tracking-wide text-muted"
-                    >
-                      {w}
-                    </div>
-                  ))}
-                </div>
-                <div className="grid grid-cols-7">
-                  {cells.map((day, i) => {
-                    if (day === null)
-                      return (
-                        <div
-                          key={i}
-                          className="min-h-[96px] border-b border-r border-border bg-surface/60"
-                        />
-                      );
-                    const iso = toISODate(new Date(year, month0, day));
-                    const agg = byDay.get(day);
-                    const isToday = iso === todayStr;
-                    const dayStatus = agg
-                      ? dominantStatus(agg.txs.map((t) => t.status))
-                      : null;
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => setSelectedDate(iso)}
-                        aria-label={`${formatDateBR(iso)}${
-                          agg ? `, ${agg.txs.length} transação(ões)` : ", sem transações"
-                        }`}
-                        aria-current={isToday ? "date" : undefined}
-                        className={cn(
-                          "min-h-[96px] border-b border-r border-border p-2 text-left align-top transition-colors hover:bg-surface focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40",
-                          dayStatus && `border-l-[3px] ${TX_STATUS[dayStatus].border}`
-                        )}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span
-                            className={cn(
-                              "inline-flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-xs font-semibold",
-                              isToday ? "bg-primary text-white" : "text-foreground"
-                            )}
-                          >
-                            {day}
-                          </span>
-                          {agg?.daily ? (
-                            <span
-                              className="h-2 w-2 rounded-full bg-amber-500"
-                              title="Tem gasto diário"
-                            />
-                          ) : null}
-                        </div>
-                        {agg && (
-                          <div className="mt-2 space-y-1">
-                            {agg.income > 0 && (
-                              <p className="truncate text-[11px] font-semibold tabular-nums text-income">
-                                +{formatCurrency(agg.income, hideValues)}
-                              </p>
-                            )}
-                            {agg.expense > 0 && (
-                              <p className="truncate text-[11px] font-semibold tabular-nums text-expense">
-                                −{formatCurrency(agg.expense, hideValues)}
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+      <div className="card overflow-hidden">
+        <div className="grid grid-cols-7 border-b border-border bg-surface">
+          {WEEKDAYS_PT.map((weekday) => (
+            <div
+              key={weekday}
+              className="py-3 text-center text-[11px] font-semibold uppercase tracking-wide text-muted sm:text-xs"
+            >
+              {weekday}
             </div>
-          </div>
+          ))}
         </div>
-      )}
+        <div
+          className="grid grid-cols-7 gap-px bg-border"
+          role="group"
+          aria-label="Dias do mês"
+          aria-busy={loading}
+        >
+          {cells.map((day, i) => {
+            if (day === null || loading) {
+              return (
+                <div
+                  key={i}
+                  className={cn(
+                    "min-h-14 bg-surface sm:min-h-16 lg:min-h-24",
+                    loading && "motion-safe:animate-pulse"
+                  )}
+                />
+              );
+            }
+            const iso = toISODate(new Date(year, month0, day));
+            const agg = byDay.get(day);
+            const isToday = iso === todayStr;
+            const status = agg && dominantStatus(agg.txs.map((t) => t.status));
+            const count = agg?.txs.length ?? 0;
 
-      {/* Legenda */}
-      <div
-        className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted"
-        aria-label="Legenda do calendário"
-      >
-        <span className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" /> concluído
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-amber-400" /> pendente
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-red-500" /> atrasado
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-amber-500" /> gasto diário
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-primary" /> hoje
-        </span>
+            return (
+              <button
+                key={iso}
+                type="button"
+                onClick={() => setSelectedDate(iso)}
+                aria-haspopup="dialog"
+                aria-label={[
+                  formatDateBR(iso),
+                  count === 1 ? "1 transação" : count ? `${count} transações` : "sem transações",
+                  status && TX_STATUS[status].label,
+                  agg?.daily && "com gasto diário",
+                ].filter(Boolean).join(", ")}
+                aria-current={isToday ? "date" : undefined}
+                className={cn(
+                  "flex min-h-14 min-w-0 flex-col items-center justify-center transition-colors hover:bg-primary-soft focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:min-h-16 lg:min-h-24 lg:items-start lg:justify-start lg:p-2.5",
+                  isToday ? "bg-surface" : "bg-card"
+                )}
+              >
+                <span className="flex w-full flex-col items-center lg:flex-row lg:justify-between">
+                  <span className={cn(
+                    "grid size-7 place-items-center rounded-full text-[13px] font-semibold tabular-nums",
+                    isToday && "bg-primary text-primary-foreground"
+                  )}>
+                    {day}
+                  </span>
+                  <span className="flex h-3.5 items-center gap-1.5 lg:pr-1" aria-hidden>
+                    {status && <DayMarker kind={status} />}
+                    {agg?.daily && <DayMarker kind="daily" />}
+                  </span>
+                </span>
+                {agg && (
+                  <span className="mt-1 hidden w-full space-y-1 pl-1.5 text-left text-xs font-semibold tabular-nums lg:block">
+                    {agg.income > 0 && (
+                      <span className="block truncate text-income">+{formatCurrency(agg.income, hideValues)}</span>
+                    )}
+                    {agg.expense > 0 && (
+                      <span className="block truncate text-expense">−{formatCurrency(agg.expense, hideValues)}</span>
+                    )}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex items-center justify-between gap-3 border-t border-border px-3 py-3 sm:px-5">
+          {loading ? (
+            <span role="status" className="text-xs text-muted">Carregando calendário…</span>
+          ) : (
+            <div
+              className="grid min-w-0 grid-cols-2 gap-x-2 gap-y-2 text-xs text-muted sm:flex sm:flex-wrap sm:gap-x-4"
+              role="group"
+              aria-label="Legenda do calendário"
+            >
+              {TX_STATUS_ORDER.map((status) => (
+                <span key={status} className="flex items-center gap-1.5">
+                  <DayMarker kind={status} /> {TX_STATUS[status].label}
+                </span>
+              ))}
+              <span className="flex items-center gap-1.5">
+                <DayMarker kind="daily" /> Gasto diário
+              </span>
+            </div>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loading}
+            aria-haspopup="dialog"
+            onClick={() => {
+              const today = new Date();
+              setYear(today.getFullYear());
+              setMonth0(today.getMonth());
+              setSelectedDate(toISODate(today));
+            }}
+          >
+            <CalendarDays size={15} aria-hidden /> Hoje
+          </Button>
+        </div>
       </div>
 
       {/* Modal do dia */}
       <Modal
         open={!!selectedDate}
+        inactive={txModalOpen}
         onClose={() => setSelectedDate(null)}
         title={selectedDate ? formatDateBR(selectedDate) : ""}
       >
         <div className="space-y-3">
           {selectedAgg && selectedAgg.txs.length > 0 ? (
-            <ul className="divide-y divide-border">
-              {selectedAgg.txs.map((t) => {
-                const cat = categoryById(t.category_id);
-                return (
-                  <li key={t.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditing(t);
-                        setTxModalOpen(true);
-                      }}
-                      className="grid w-full grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-3 text-left transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:flex"
-                    >
-                      <div
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                          t.direction === "in"
-                            ? "bg-income-bg text-income"
-                            : "bg-expense-bg text-expense"
-                        }`}
+            <>
+              <dl className="grid grid-cols-2 gap-3 rounded-xl bg-surface px-4 py-3 text-sm text-muted">
+                <div>
+                  <dt>Entradas</dt>
+                  <dd className="mt-1 font-semibold tabular-nums text-income [overflow-wrap:anywhere] sm:text-base">
+                    {formatCurrency(selectedAgg.income, hideValues)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Saídas</dt>
+                  <dd className="mt-1 font-semibold tabular-nums text-expense [overflow-wrap:anywhere] sm:text-base">
+                    {formatCurrency(selectedAgg.expense, hideValues)}
+                  </dd>
+                </div>
+              </dl>
+              <ul className="divide-y divide-border">
+                {selectedAgg.txs.map((t) => {
+                  const cat = categoryById(t.category_id);
+                  return (
+                    <li key={t.id}>
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        onClick={() => {
+                          setEditing(t);
+                          setTxModalOpen(true);
+                        }}
+                        className="grid w-full grid-cols-[32px_minmax(0,1fr)_fit-content(46%)] items-center gap-3 rounded-lg px-2 py-3 text-left transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:flex"
                       >
-                        {t.direction === "in" ? (
-                          <ArrowUpRight size={16} />
-                        ) : (
-                          <ArrowDownRight size={16} />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">
-                          {t.description}
-                        </p>
-                        <p className="truncate text-xs text-muted">
-                          {cat ? cat.name : "Sem categoria"}
-                          {t.type === "diaria" ? " · diário" : ""}
-                          {t.recurrence_id ? " · recorrente" : ""}
-                        </p>
-                      </div>
-                      <div className="hidden sm:block">
-                        <TransactionStatusBadge status={t.status} />
-                      </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        <span
-                          className={`text-sm font-semibold tabular-nums ${
-                            t.direction === "in" ? "text-income" : "text-expense"
+                        <div
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                            t.direction === "in"
+                              ? "bg-income-bg text-income"
+                              : "bg-expense-bg text-expense"
                           }`}
                         >
-                          {t.direction === "in" ? "+" : "−"}
-                          {formatCurrency(t.amount, hideValues)}
-                        </span>
-                        <TransactionStatusBadge
-                          status={t.status}
-                          showLabel={false}
-                          className="sm:hidden"
-                        />
-                      </div>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                          {t.direction === "in" ? (
+                            <ArrowUpRight size={16} />
+                          ) : (
+                            <ArrowDownRight size={16} />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">
+                            {t.description}
+                          </p>
+                          <p className="truncate text-xs text-muted">
+                            {cat ? cat.name : "Sem categoria"}
+                            {t.type === "diaria" ? " · diário" : ""}
+                            {t.recurrence_id ? " · recorrente" : ""}
+                          </p>
+                        </div>
+                        <div className="flex min-w-0 flex-col items-end gap-1">
+                          <span
+                            className={`text-right text-sm font-semibold tabular-nums [overflow-wrap:anywhere] ${
+                              t.direction === "in" ? "text-income" : "text-expense"
+                            }`}
+                          >
+                            {t.direction === "in" ? "+" : "−"}
+                            {formatCurrency(t.amount, hideValues)}
+                          </span>
+                          <TransactionStatusBadge status={t.status} />
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           ) : (
             <EmptyState
               icon={CalendarDays}
@@ -287,6 +303,8 @@ export default function CalendarPage() {
 
           <Button
             className="w-full"
+            type="button"
+            aria-haspopup="dialog"
             onClick={() => {
               setEditing(null);
               setTxModalOpen(true);
@@ -307,32 +325,14 @@ export default function CalendarPage() {
   );
 }
 
-function CalendarSkeleton() {
-  return (
-    <div
-      className="card animate-pulse overflow-hidden p-0"
-      role="status"
-      aria-label="Carregando calendário"
-    >
-      <div className="overflow-x-auto">
-        <div className="min-w-[700px] lg:min-w-0">
-          <div className="grid grid-cols-7 border-b border-border bg-surface">
-            {Array.from({ length: 7 }, (_, index) => (
-              <div key={index} className="p-3">
-                <div className="mx-auto h-3 w-8 rounded-full bg-border" />
-              </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-7">
-            {Array.from({ length: 35 }, (_, index) => (
-              <div key={index} className="min-h-[96px] border-b border-r border-border p-2">
-                <div className="h-7 w-7 rounded-full bg-border" />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-      <span className="sr-only">Carregando...</span>
-    </div>
-  );
+// Formas diferentes permitem ler a legenda mesmo sem distinguir as cores.
+const markers = {
+  concluido: "size-2 rounded-full bg-income",
+  pendente: "size-2.5 rounded-full border-2 border-warning",
+  atrasado: "size-2 rotate-45 rounded-[1px] bg-expense",
+  daily: "h-1 w-2.5 rounded-full bg-muted",
+};
+
+function DayMarker({ kind }: { kind: TxStatus | "daily" }) {
+  return <span aria-hidden className={cn("shrink-0", markers[kind])} />;
 }

@@ -1,0 +1,47 @@
+# C6 Bank no Money Log Plus
+
+A integração pessoal usa o [Pluggy Passport](https://www.pluggy.ai/passport) para ler **uma conta corrente C6 em reais, de um único titular**. Em `moneylog.vcldev.com.br`, a configuração padrão usa o Supabase Auth da própria VPS. Você entra com o e-mail e a senha do Money Log. Não há iniciação de pagamentos, envio de Pix ou importação das compras individuais de cartão.
+
+## Ativar
+
+1. Confira onde está o banco. A [instalação integral na VPS](vps.md) já inclui a Pluggy em [schema.sql](../supabase/schema.sql). Para uma instalação anterior sem essas tabelas, faça o backup e aplique apenas a [migração da Pluggy](../supabase/migrations/20261223000100_pluggy.sql) no banco ativo. Na VPS, reaplique as [permissões locais](../deploy/vps/db/permissions.sql) após a migração. Na alternativa com Supabase Cloud, siga o [guia de backup da nuvem](backup-supabase.md) e use o SQL Editor do projeto.
+2. No [Passport](https://passport.pluggy.ai/), conecte o C6 pelo Open Finance e confirme a autorização no banco. Em **Acesso via API**, crie o acesso pessoal e selecione apenas a conexão necessária. Guarde o Client ID e o Client Secret. Em **Conexões na API**, aguarde a disponibilização e copie o `itemId` do C6. Veja o [guia de uso pessoal](https://docs.pluggy.ai/pt/docs/guides/meu-pluggy-personal-use).
+3. Entre no Money Log como titular do C6. Na mesma janela, abra [`/api/v1/me`](https://moneylog.vcldev.com.br/api/v1/me), confirme o e-mail e copie o campo `id` para `PLUGGY_OWNER_USER_ID`. É o UUID de `auth.users.id` preservado na migração. Se usar outra instalação, consulte essa rota no domínio correspondente. No Supabase Cloud também é possível consultar **Authentication → Users**. **Quem controlar esse login poderá ler o extrato.** Não use e-mail, CPF ou identificadores da Pluggy nesse campo.
+4. Na [VPS com systemd](vps.md), edite as variáveis abaixo com `sudoedit /etc/money-log-plus.env` após a primeira ativação. Em desenvolvimento use `.env.local`. Com Docker Compose use o `.env` privado e na Vercel use as variáveis do ambiente de produção. Nunca use o prefixo `NEXT_PUBLIC_` para a Pluggy, envie a senha do banco ao app ou salve segredos no Git.
+
+```dotenv
+PLUGGY_OWNER_USER_ID=
+PLUGGY_CLIENT_ID=
+PLUGGY_CLIENT_SECRET=
+PLUGGY_ITEM_ID=
+PLUGGY_ACCOUNT_ID=
+PLUGGY_AUTO_SYNC=false
+```
+
+5. Deixe `PLUGGY_ACCOUNT_ID` vazio se houver uma única conta corrente elegível. Se houver mais de uma, informe o campo `id` da [conta corrente](https://docs.pluggy.ai/en/docs/products/accounts) retornada por `GET /accounts?itemId=...` com a API do Passport. Este é um identificador da Pluggy, diferente do número da conta e do `itemId`.
+6. Na VPS, execute `sudo systemctl restart money-log-plus`. Se estiver usando Docker, recrie o contêiner. Entre pelo login habitual e abra **Contas → Sincronizar**. No celular, acesse **Mais → Contas**. Compare saldo, data de atualização e um Pix de cada direção com o app do banco antes de importar.
+
+## Consultar e revisar
+
+A consulta lê o que a Pluggy já recebeu do banco. **Dados de** mostra a atualização informada pela Pluggy quando disponível. **Consulta em** mostra quando o Money Log buscou os dados. Os horários e a janela de 30 dias seguem Brasília. Quando `PLUGGY_AUTO_SYNC=true`, abrir Contas inicia uma consulta se ainda não houve sincronização bem-sucedida naquele dia. Com o app fechado, nenhuma tarefa é agendada. Depois de uma consulta bem-sucedida, aguarde um minuto para repetir.
+
+O extrato mostra os últimos 30 dias da consulta, apenas movimentos [efetivados](https://docs.pluggy.ai/en/docs/products/transactions) com valor diferente de zero. A identificação de Pix prioriza os campos da instituição e pode usar o texto da descrição quando o tipo não é específico. A consulta por si só não altera os totais do mês.
+
+- **Importar** cria uma transação concluída com a categoria escolhida. Para saídas, escolha se conta no gasto diário.
+- **Vincular** marca um lançamento existente como concluído sem alterar sua data, categoria ou descrição. As sugestões têm valor e direção iguais em até 31 dias de diferença. Confirme a descrição e a data, pois pode haver compras de mesmo valor. Para uma fatura que já entrou no orçamento, vincule o pagamento correspondente ou ignore a movimentação.
+- **Ignorar** deixa o movimento fora dos totais. Toque nele para devolvê-lo à revisão enquanto estiver no extrato.
+
+O painel mostra o último saldo bancário separadamente do resultado do mês, que também inclui pendências. A consulta e a revisão são protegidas por sessão e restritas ao UUID configurado. As tabelas usam [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security). A aplicação não precisa de chave de serviço.
+
+## Dados e manutenção
+
+O banco armazena os IDs da conexão e da conta, saldo e horários em `pluggy_accounts`. Em `pluggy_entries` ficam ID externo, data, descrição, valor, direção, marca de Pix e revisão. Descrições podem conter dados pessoais. O histórico de revisões permanece no PostgreSQL da instalação mesmo após sair da janela visível. Use a mesma proteção dos dados financeiros para os backups.
+
+A combinação de usuário, conta e ID do movimento evita reimportação. Alterações em lançamentos já revisados não sobrescrevem o orçamento. Excluir uma transação ou recriar uma fatura pode remover o vínculo, mas mantém a decisão para evitar uma segunda importação. Se uma reconexão mudar os IDs fornecidos, confira duplicatas antes de confirmar. Consulte regularmente para não perder movimentos que saem da janela.
+
+Para suspender a integração, revogue o acesso no Passport e retire as credenciais do servidor. Isso interrompe novas consultas e preserva registros existentes. Para reautorizar, verifique a conexão e atualize as variáveis se os identificadores mudarem. Se uma consulta falhar, a última leitura completa continua disponível com a data original.
+
+## Validar sem dados reais
+
+- `npm test` testa a API pessoal com respostas simuladas, a paginação [por cursor](https://docs.pluggy.ai/en/reference/transaction/transactions-list-by-cursor), o controle de acesso, o período e a revisão.
+- `bash scripts/test-pluggy-db.sh` cria um PostgreSQL local temporário com Auth simulado. Exige ferramentas do servidor PostgreSQL com pgcrypto, executadas por usuário comum. Verifica RLS entre usuários, repetição de consultas, revisão e rollback sem acessar o Supabase remoto.

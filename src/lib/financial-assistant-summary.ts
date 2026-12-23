@@ -767,7 +767,7 @@ export async function buildFinancialSnapshot(
     const cardSubscriptions = typedSubscriptions.filter(
       (subscription) => subscription.credit_card_id === card.id
     );
-    const invoiceStatus = cardInvoiceStatusByDate(invoiceTransactions, card.id);
+    const invoiceStatus = cardInvoiceStatusByDate(invoiceTransactions, card);
     const openTotal = cardOpenTotal(
       cardPurchases,
       card,

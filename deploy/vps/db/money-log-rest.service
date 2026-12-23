@@ -1,0 +1,32 @@
+[Unit]
+Description=Money Log Plus (PostgREST)
+After=money-log-db.service
+Requires=money-log-db.service
+PartOf=money-log-db.service
+
+[Service]
+Type=exec
+DynamicUser=yes
+User=money-log-rest
+WorkingDirectory=/opt/money-log-plus/backend
+EnvironmentFile=/etc/money-log-plus/rest.env
+ExecStart=/opt/money-log-plus/backend/postgrest
+Restart=on-failure
+RestartSec=5
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

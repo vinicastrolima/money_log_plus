@@ -19,6 +19,7 @@ import {
   installmentsForSubscription,
   invoiceDateKey,
   invoiceDueDateForPurchase,
+  invoiceDueDateForPayment,
   invoiceNetTotal,
   paymentsByMonthRange,
   prepaymentTotalForDueDate,
@@ -64,6 +65,26 @@ describe("invoiceDueDateForPurchase", () => {
   it("compra depois do fechamento vai para a próxima fatura", () => {
     expect(toISODate(invoiceDueDateForPurchase("2026-08-06", 10, 3))).toBe(
       "2026-09-10"
+    );
+  });
+
+  it("pagamento antes do vencimento quita a fatura que já fechou", () => {
+    // Nubank: fecha dia 1, vence dia 8. Pago em 07/10 quita a fatura de 08/10.
+    expect(toISODate(invoiceDueDateForPayment("2026-10-07", 8, 1))).toBe(
+      "2026-10-08"
+    );
+    expect(toISODate(invoiceDueDateForPayment("2026-10-08", 8, 1))).toBe(
+      "2026-10-08"
+    );
+    expect(toISODate(invoiceDueDateForPayment("2026-10-09", 8, 1))).toBe(
+      "2026-10-08"
+    );
+  });
+
+  it("pagamento com fechamento no mês anterior quita a fatura vigente", () => {
+    // Renner: fecha dia 23, vence dia 8. Pago em 07/10 quita a fatura de 08/10.
+    expect(toISODate(invoiceDueDateForPayment("2026-10-07", 8, 23))).toBe(
+      "2026-10-08"
     );
   });
 
@@ -226,7 +247,7 @@ describe("fatura paga libera limite e avança próxima fatura", () => {
           status: "concluido",
         }),
       ],
-      card.id
+      card
     );
     expect(invoiceDateKey("2026-08-10T12:00:00Z")).toBe("2026-08-10");
     expect(map.get("2026-08-10")).toBe("concluido");
@@ -250,7 +271,7 @@ describe("fatura paga libera limite e avança próxima fatura", () => {
           status: "pendente",
         }),
       ],
-      card.id
+      card
     );
     const open = cardOpenTotals(purchases, card, today, status);
     const next = cardNextPayment(purchases, card, [], today, status);
@@ -258,6 +279,25 @@ describe("fatura paga libera limite e avança próxima fatura", () => {
     expect(next?.total).toBe(200);
     expect(open.total).toBe(200);
     expect(cardAvailableLimit(1124, open.total)).toBe(924);
+  });
+
+  it("pago no dia anterior ao vencimento também quita a fatura", () => {
+    const status = cardInvoiceStatusByDate(
+      [
+        makeTransaction({ date: "2026-08-09", status: "concluido" }),
+        makeTransaction({
+          id: "tx-2",
+          date: "2026-09-10",
+          status: "pendente",
+        }),
+      ],
+      card
+    );
+    const open = cardOpenTotals(purchases, card, today, status);
+    const next = cardNextPayment(purchases, card, [], today, status);
+    expect(status.get("2026-08-10")).toBe("concluido");
+    expect(next?.dueDate).toBe("2026-09-10");
+    expect(open.total).toBe(200);
   });
 
   it("fatura vencida só entra em aberto se pendente/atrasada", () => {
@@ -268,7 +308,7 @@ describe("fatura paga libera limite e avança próxima fatura", () => {
       pastToday,
       cardInvoiceStatusByDate(
         [makeTransaction({ date: "2026-08-10", status: "atrasado" })],
-        card.id
+        card
       )
     );
     const paid = cardOpenTotals(
@@ -277,7 +317,7 @@ describe("fatura paga libera limite e avança próxima fatura", () => {
       pastToday,
       cardInvoiceStatusByDate(
         [makeTransaction({ date: "2026-08-10", status: "concluido" })],
-        card.id
+        card
       )
     );
     expect(unpaid.total).toBeGreaterThan(paid.total);

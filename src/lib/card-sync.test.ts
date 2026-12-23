@@ -4,7 +4,14 @@ import { makeCard, makePurchase } from "./test-fixtures";
 
 type QueryResult = { data: unknown; error: null | { message: string } };
 
-function createMockSupabase(existingRows: { date: string; status: string }[] = []) {
+function createMockSupabase(
+  existingRows: { id?: string; date: string; status: string }[] = []
+) {
+  const rows = existingRows.map((row, index) => ({
+    id: row.id ?? `existing-${index}`,
+    date: row.date,
+    status: row.status,
+  }));
   const deleted: unknown[] = [];
   const inserted: unknown[] = [];
 
@@ -15,7 +22,6 @@ function createMockSupabase(existingRows: { date: string; status: string }[] = [
     } = { filters: {}, op: null };
 
     const builder: Record<string, unknown> = {};
-    const chain = () => builder;
 
     builder.select = vi.fn((cols?: string) => {
       state.op = "select";
@@ -26,29 +32,45 @@ function createMockSupabase(existingRows: { date: string; status: string }[] = [
       state.op = "delete";
       return builder;
     });
-    builder.insert = vi.fn((rows: unknown) => {
+    builder.insert = vi.fn((insertedRows: unknown) => {
       state.op = "insert";
-      inserted.push(rows);
-      return Promise.resolve({ data: rows, error: null } satisfies QueryResult);
+      inserted.push(insertedRows);
+      return Promise.resolve({ data: insertedRows, error: null } satisfies QueryResult);
     });
     builder.eq = vi.fn((col: string, val: unknown) => {
       state.filters[col] = val;
       return builder;
     });
-    builder.gte = vi.fn((col: string, val: unknown) => {
-      state.filters[`gte:${col}`] = val;
-      if (state.op === "select") {
-        return Promise.resolve({
-          data: existingRows,
-          error: null,
-        } satisfies QueryResult);
-      }
-      if (state.op === "delete") {
-        deleted.push({ ...state.filters, gte: { [col]: val } });
-        return Promise.resolve({ data: null, error: null } satisfies QueryResult);
-      }
+    builder.in = vi.fn((col: string, val: unknown) => {
+      state.filters[`in:${col}`] = val;
       return builder;
     });
+    builder.gte = vi.fn((col: string, val: unknown) => {
+      state.filters[`gte:${col}`] = val;
+      return builder;
+    });
+    builder.then = (
+      resolve: (value: QueryResult) => unknown,
+      reject?: (reason: unknown) => unknown
+    ) => {
+      if (state.op === "select") {
+        return Promise.resolve({ data: rows, error: null } satisfies QueryResult).then(
+          resolve,
+          reject
+        );
+      }
+      if (state.op === "delete") {
+        deleted.push({ ...state.filters });
+        return Promise.resolve({ data: null, error: null } satisfies QueryResult).then(
+          resolve,
+          reject
+        );
+      }
+      return Promise.resolve({ data: null, error: null } satisfies QueryResult).then(
+        resolve,
+        reject
+      );
+    };
 
     return builder;
   });
@@ -107,6 +129,35 @@ describe("syncCreditCardTransactions", () => {
     const oct = rows.find((r) => r.date === "2026-10-10");
     expect(sept?.status).toBe("concluido");
     expect(oct?.status).toBe("pendente");
+  });
+
+  it("pagamento antes do vencimento continua quitando a mesma fatura", async () => {
+    const { supabase, inserted } = createMockSupabase([
+      { date: "2026-09-09", status: "concluido" },
+    ]);
+    const card = makeCard();
+    const purchases = [
+      makePurchase({
+        purchase_date: "2026-08-06",
+        total_amount: 100,
+        installments: 2,
+      }),
+    ];
+
+    await syncCreditCardTransactions(
+      supabase,
+      card,
+      purchases,
+      [],
+      "cat-cartao",
+      "user-1"
+    );
+
+    const rows = inserted[0] as Array<{ date: string; status: string }>;
+    const sept = rows.find((row) => row.date === "2026-09-09");
+    const snappedToDueDate = rows.find((row) => row.date === "2026-09-10");
+    expect(sept?.status).toBe("concluido");
+    expect(snappedToDueDate).toBeUndefined();
   });
 
   it("não insere quando não há faturas futuras", async () => {

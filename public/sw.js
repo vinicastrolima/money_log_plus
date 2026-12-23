@@ -1,11 +1,11 @@
-const CACHE_VERSION = "money-log-shell-v1";
+const CACHE_VERSION = "money-log-shell-v2";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE_URLS = [
   OFFLINE_URL,
-  "/favicon.png",
-  "/icon-192.png",
-  "/icon-512.png",
-  "/apple-touch-icon.png",
+  "/ml-favicon.png",
+  "/ml-icon-192.png",
+  "/ml-icon-512.png",
+  "/ml-apple-touch-icon.png",
 ];
 
 self.addEventListener("install", (event) => {

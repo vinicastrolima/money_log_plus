@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Biblioteca de terceiros distribuída com os diagramas da documentação.
+    "docs/atividades/assets/mermaid.min.js",
   ]),
 ]);
 

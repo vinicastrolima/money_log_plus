@@ -1,0 +1,35 @@
+services:
+  app:
+    image: money-log-plus:${MONEY_LOG_RELEASE:-local}
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?Informe a URL do projeto Supabase}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:?Informe a chave pública do Supabase}
+    environment:
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_FINANCIAL_MODEL: ${OPENAI_FINANCIAL_MODEL:-}
+      OPENAI_MEMORY_MODEL: ${OPENAI_MEMORY_MODEL:-}
+      FINANCIAL_ASSISTANT_TIME_ZONE: ${FINANCIAL_ASSISTANT_TIME_ZONE:-America/Maceio}
+      PLUGGY_CLIENT_ID: ${PLUGGY_CLIENT_ID:-}
+      PLUGGY_CLIENT_SECRET: ${PLUGGY_CLIENT_SECRET:-}
+      PLUGGY_ITEM_ID: ${PLUGGY_ITEM_ID:-}
+      PLUGGY_OWNER_USER_ID: ${PLUGGY_OWNER_USER_ID:-}
+      PLUGGY_ACCOUNT_ID: ${PLUGGY_ACCOUNT_ID:-}
+      PLUGGY_AUTO_SYNC: ${PLUGGY_AUTO_SYNC:-false}
+    ports:
+      - "127.0.0.1:3000:3000"
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login', {redirect:'manual'}).then(r => process.exit(r.status === 200 ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3

@@ -73,7 +73,7 @@ export default function CartoesPage() {
       const cardSubs = cardSubscriptions.filter((s) => s.credit_card_id === card.id);
       const cardPurch = cardPurchases.filter((p) => p.credit_card_id === card.id);
       const cardPrepay = cardPrepayments.filter((p) => p.credit_card_id === card.id);
-      const invoiceStatus = cardInvoiceStatusByDate(transactions, card.id);
+      const invoiceStatus = cardInvoiceStatusByDate(transactions, card);
       const next = cardNextPayment(
         cardPurch,
         card,

@@ -1,63 +1,33 @@
 @import "tailwindcss";
 
-:root {
-  color-scheme: light;
-  --background: #f4f7fb;
-  --foreground: #162033;
-  --card: #ffffff;
-  --surface: #f8fafc;
-  --surface-muted: #f1f5f9;
-  --surface-strong: #e8eef6;
-  --muted: #65748b;
-  --border: #dce4ee;
-  --border-strong: #c8d3e1;
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
-  --primary-soft: #eaf1ff;
-  --primary-foreground: #ffffff;
-  --sidebar: #fbfdff;
-  --income: #16834a;
-  --income-bg: #e7f8ee;
-  --expense: #d13c3c;
-  --expense-bg: #fcecec;
-  --warning: #b76e00;
-  --warning-bg: #fff5dd;
-  --ring: #77a0f7;
-  --overlay: rgba(15, 23, 42, 0.48);
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03),
-    0 8px 28px rgba(15, 23, 42, 0.045);
-  --shadow-float: 0 24px 64px rgba(15, 23, 42, 0.18);
-}
+@custom-variant dark (&:where(.dark, .dark *));
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --background: #0e1421;
-    --foreground: #e7edf7;
-    --card: #151c2b;
-    --surface: #111827;
-    --surface-muted: #1e293b;
-    --surface-strong: #273449;
-    --muted: #95a3b8;
-    --border: #273449;
-    --border-strong: #3b4961;
-    --primary: #7aa2ff;
-    --primary-hover: #9ab8ff;
-    --primary-soft: #1c2d52;
-    --primary-foreground: #07111f;
-    --sidebar: #101725;
-    --income: #4ade80;
-    --income-bg: #0f2f21;
-    --expense: #fb7185;
-    --expense-bg: #3a1720;
-    --warning: #fbbf24;
-    --warning-bg: #35270c;
-    --ring: #93b4ff;
-    --overlay: rgba(2, 6, 23, 0.72);
-    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.18),
-      0 16px 36px rgba(0, 0, 0, 0.22);
-    --shadow-float: 0 28px 72px rgba(0, 0, 0, 0.42);
-  }
+:root {
+  color-scheme: dark;
+  --background: #0b0a0f;
+  --foreground: #f6f4fb;
+  --card: #17161e;
+  --surface: #1d1b26;
+  --surface-muted: #24222e;
+  --surface-strong: #322d40;
+  --muted: #aaa6bb;
+  --border: #2b2836;
+  --border-strong: #413b52;
+  --primary: #b59aff;
+  --primary-hover: #cab6ff;
+  --primary-soft: #31244f;
+  --primary-foreground: #170a31;
+  --sidebar: #111017;
+  --income: #54dab0;
+  --income-bg: #15372f;
+  --expense: #ff808d;
+  --expense-bg: #40212d;
+  --warning: #f8c269;
+  --warning-bg: #392a1c;
+  --ring: #bc9cff;
+  --overlay: rgb(4 2 12 / 74%);
+  --shadow-card: 0 3px 12px rgb(0 0 0 / 8%);
+  --shadow-float: 0 18px 56px rgb(4 0 20 / 40%);
 }
 
 @theme inline {
@@ -126,7 +96,7 @@
   .card {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 1rem;
+    border-radius: 1.25rem;
     box-shadow: var(--shadow-card);
   }
 }
@@ -142,5 +112,61 @@
   }
   .scrollbar-none::-webkit-scrollbar {
     display: none;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes line-in {
+  from {
+    clip-path: inset(-5px 100% -5px 0);
+  }
+  to {
+    clip-path: inset(-5px -5px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #conteudo-principal > div > :first-child,
+  .intro {
+    animation: appear 0.32s cubic-bezier(0.2, 0.75, 0.25, 1) backwards;
+  }
+  [data-modal-overlay] {
+    animation: fade-in 0.16s ease-out;
+  }
+  [data-modal-scroll-region] {
+    animation: appear 0.24s cubic-bezier(0.19, 0.82, 0.3, 1);
+  }
+  .draw-line {
+    animation: line-in 0.75s ease-out;
+  }
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -1,0 +1,37 @@
+[Unit]
+Description=Money Log Plus (PostgreSQL 16)
+After=local-fs.target
+
+[Service]
+Type=exec
+User=money-log-db
+Group=money-log-db
+RuntimeDirectory=money-log-db
+RuntimeDirectoryMode=0700
+WorkingDirectory=/var/lib/money-log-plus/data
+ExecStart=/usr/lib/postgresql/16/bin/postgres -D /var/lib/money-log-plus/data -k /run/money-log-db -p 5487 -h 127.0.0.1
+ExecStartPost=/bin/sh -ec 'until /usr/lib/postgresql/16/bin/pg_isready -q -h /run/money-log-db -p 5487 -U postgres -d money_log_plus; do sleep 1; done'
+TimeoutStartSec=180
+TimeoutStopSec=180
+KillSignal=SIGINT
+KillMode=mixed
+Restart=on-failure
+RestartSec=5
+ProtectSystem=strict
+ReadWritePaths=/var/lib/money-log-plus/data
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

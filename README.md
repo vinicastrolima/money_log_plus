@@ -1,10 +1,21 @@
-# Money Log
+# Money Log Plus
 
-Aplicação web para organizar finanças pessoais, acompanhar o orçamento do mês e controlar compras no cartão. O frontend roda em **Next.js** e os dados ficam no **Supabase**, protegidos por autenticação e políticas de Row Level Security (RLS).
+Aplicação web para organizar finanças pessoais, acompanhar o orçamento do mês e controlar compras no cartão. O app usa **Next.js**, **PostgreSQL**, **Supabase Auth** e **PostgREST**. As políticas de Row Level Security (RLS) separam os registros de cada usuário.
+
+## Open Finance e mudança de domínio
+
+- [Revisão de interface e usabilidade](docs/melhorias-interface.md)
+- [Backup e ensaio de restauração do Supabase](docs/backup-supabase.md)
+- [Configurar o C6 Bank pelo Pluggy Passport](docs/pluggy.md)
+- [Hospedar o app, os dados e a autenticação na VPS](docs/vps.md)
 
 ## Funcionalidades
 
-- Painel mensal com saldo, entradas, saídas e transações recentes.
+- Painel em preto e roxo com resultado mensal, evolução das entradas e saídas e orçamento diário.
+- Central de notificações com atrasos, vencimentos do dia e dos próximos três dias. Toque no sino para marcar avisos como lidos ou abrir o lançamento.
+- Avisos opcionais no dispositivo com a aplicação aberta e permissão do navegador. O texto é genérico, sem valores nem descrições. As preferências e os avisos lidos ficam no navegador por usuário.
+- Animações que respeitam a preferência de reduzir movimento do dispositivo.
+- Integração opcional com a conta corrente do C6 Bank, saldo e revisão de Pix.
 - Calendário e lista de transações com filtros e busca.
 - Entradas e saídas classificadas como previstas ou gastos diários.
 - Status de pagamento: concluído, pendente ou atrasado.
@@ -23,18 +34,17 @@ Aplicação web para organizar finanças pessoais, acompanhar o orçamento do m�
 - [Tailwind CSS 4](https://tailwindcss.com/)
 - [Supabase](https://supabase.com/) para PostgreSQL e autenticação
 - [Recharts](https://recharts.org/) para os gráficos
-- [Vercel](https://vercel.com/) para hospedagem do frontend
+- [Vercel](https://vercel.com/) ou [VPS com systemd ou Docker Compose](docs/vps.md) para hospedagem do Next.js
 
 ## Como a aplicação é hospedada
 
-O projeto usa dois serviços, cada um com uma responsabilidade:
+Na [VPS](docs/vps.md), o Nginx publica o aplicativo e as APIs no mesmo domínio. O banco fica acessível apenas na máquina. A opção com Vercel e Supabase Cloud usa os passos posteriores deste guia.
 
 ```text
-Navegador
-   │
-   ├── Vercel   → aplicação Next.js
-   │
-   └── Supabase → banco PostgreSQL + autenticação
+Navegador → moneylog.vcldev.com.br (Nginx)
+   ├── / e /api/   → Next.js → Pluggy Passport e OpenAI (opcionais)
+   ├── /auth/v1/   → Supabase Auth ─┐
+   └── /rest/v1/   → PostgREST ─────┴→ PostgreSQL local
 ```
 
 O schema do banco está versionado em [`supabase/schema.sql`](supabase/schema.sql). Não é necessário instalar PostgreSQL na sua máquina para usar o fluxo recomendado deste README.
@@ -49,7 +59,7 @@ Para executar localmente, você precisa de:
 - uma conta gratuita no [Supabase](https://supabase.com/).
 - uma conta na [OpenAI Platform](https://platform.openai.com/) para habilitar o assistente financeiro.
 
-Para publicar, você também precisa de:
+Se optar pela [VPS](docs/vps.md), use o guia de implantação com systemd ou Docker Compose. Para o fluxo com Vercel, você também precisa de:
 
 - um repositório no [GitHub](https://github.com/), GitLab ou Bitbucket;
 - uma conta na [Vercel](https://vercel.com/).
@@ -85,7 +95,7 @@ Se estiver trabalhando em um fork, use a URL do seu próprio repositório no `gi
 
 O script cria:
 
-- as tabelas `categories`, `transactions`, `settings`, `credit_cards`, `card_purchases` e `card_subscriptions`;
+- as tabelas de categorias, transações, configurações, cartões, recorrências, assistente e extrato bancário, incluindo `pluggy_accounts` e `pluggy_entries`;
 - índices e relacionamentos;
 - políticas RLS para que cada pessoa acesse somente os próprios dados;
 - um gatilho que cria as categorias iniciais e a meta diária de R$ 50 para cada novo usuário.
@@ -161,7 +171,7 @@ O Supabase deve estar configurado primeiro. A Vercel hospedará o frontend e se 
 
 Se ainda não fez a configuração local, siga as etapas de criação do projeto e execute [`supabase/schema.sql`](supabase/schema.sql) no **SQL Editor**.
 
-Antes de publicar, valide no **Table Editor** que as seis tabelas foram criadas. Em **Authentication → Providers**, confirme também que o provedor de e-mail está habilitado.
+Antes de publicar, valide no **Table Editor** que as tabelas do schema foram criadas. Em **Authentication → Providers**, confirme também que o provedor de e-mail está habilitado.
 
 ### 2. Envie o código para um repositório Git
 
@@ -281,6 +291,7 @@ money_log_plus/
 │   │   │   ├── calendario/
 │   │   │   ├── cartoes/
 │   │   │   ├── categorias/
+│   │   │   ├── contas/
 │   │   │   ├── graficos/
 │   │   │   └── lista/
 │   │   └── login/          # cadastro e login
@@ -307,7 +318,7 @@ A chave pública pode ser vista no bundle do navegador — isso é esperado. A p
 
 ### `relation ... does not exist` ou telas sem dados
 
-O schema não foi executado, foi executado no projeto Supabase errado ou terminou com erro. Rode novamente todo o conteúdo de [`supabase/schema.sql`](supabase/schema.sql) no **SQL Editor** e confira as tabelas no **Table Editor**.
+Confira o projeto e as tabelas no **Table Editor**. Em um projeto novo use o [schema](supabase/schema.sql). Se o banco já tem dados, faça o [backup](docs/backup-supabase.md) e aplique somente as migrações pendentes em [supabase/migrations](supabase/migrations).
 
 ### A conta foi criada, mas não existem categorias iniciais
 

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAllRows } from "@/lib/api/query";
 import { syncCreditCardTransactions } from "@/lib/card-sync";
 import { suggestStatusForDate } from "@/lib/transaction-status";
 import {
@@ -27,6 +28,8 @@ import type {
 } from "@/lib/types";
 
 interface DataContextValue {
+  bankAccess: "ready" | "setup" | "forbidden";
+  ledgerUnavailable: boolean;
   loading: boolean;
   categories: Category[];
   transactions: Transaction[];
@@ -83,7 +86,11 @@ export function useData() {
   return ctx;
 }
 
-export function DataProvider({ children }: { children: React.ReactNode }) {
+export function DataProvider({ children, bankAccess }: {
+  children: React.ReactNode;
+  bankAccess: DataContextValue["bankAccess"];
+}) {
+  const [ledgerUnavailable, setLedgerUnavailable] = React.useState(false);
   const supabase = React.useMemo(() => createClient(), []);
   const [loading, setLoading] = React.useState(true);
   const [categories, setCategories] = React.useState<Category[]>([]);
@@ -184,13 +191,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       );
     }
 
-    const txRes = await supabase
-      .from("transactions")
-      .select("*")
-      .order("date", { ascending: false });
+    const ledger = await fetchAllRows<Transaction>((from, to) =>
+      supabase.from("transactions").select("*")
+        .order("date", { ascending: false }).order("id").range(from, to)
+    ).catch(() => null);
+    setLedgerUnavailable(ledger === null);
 
     setCategories((catRes.data as Category[]) ?? []);
-    setTransactions((txRes.data as Transaction[]) ?? []);
+    if (ledger) setTransactions(ledger);
     setRecurrenceRules(rules);
     setCreditCards((cardRes.data as CreditCard[]) ?? []);
     setCardPurchases((purchaseRes.data as CardPurchase[]) ?? []);
@@ -778,6 +786,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value: DataContextValue = {
+    bankAccess,
+    ledgerUnavailable,
     loading,
     categories,
     transactions,

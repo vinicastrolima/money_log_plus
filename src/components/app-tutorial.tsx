@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CheckCircle2,
   CreditCard,
+  Landmark,
   LayoutDashboard,
   List,
   PieChart,
@@ -37,7 +38,7 @@ const TUTORIAL_STEPS: TutorialStep[] = [
       "Aqui você acompanha o saldo do mês, entradas, saídas, orçamento diário e as movimentações mais recentes.",
     icon: LayoutDashboard,
     tips: [
-      "Use o seletor de mês para revisar períodos anteriores.",
+      "Use o sino para conferir vencimentos e ativar avisos neste dispositivo.",
       "O botão Nova transação registra entradas e saídas rapidamente.",
       "Toque em uma transação recente para abrir a edição.",
     ],
@@ -52,12 +53,12 @@ const TUTORIAL_STEPS: TutorialStep[] = [
     tips: [
       "Selecione um dia para ver as transações daquele período.",
       "A legenda mostra o significado das cores e indicadores.",
-      "No celular, arraste a grade para enxergar todos os dias.",
+      "Toque em um dia para ver os valores e os lançamentos.",
     ],
   },
   {
     href: "/lista",
-    title: "Lista",
+    title: "Transações",
     eyebrow: "Busca e edição",
     description:
       "Esta aba concentra todas as transações do mês com filtros para encontrar e ajustar lançamentos.",
@@ -92,6 +93,18 @@ const TUTORIAL_STEPS: TutorialStep[] = [
       "Crie um cartão informando vencimento, fechamento e cores.",
       "Abra um cartão para gerenciar compras, parcelas e assinaturas.",
       "Os gráficos podem ser filtrados por um cartão específico.",
+    ],
+  },
+  {
+    href: "/contas",
+    title: "Contas",
+    eyebrow: "Open Finance",
+    description: "Consulte o saldo e o extrato do C6 sem alterar seu orçamento.",
+    icon: Landmark,
+    tips: [
+      "Sincronizar consulta os últimos 30 dias disponíveis na Pluggy.",
+      "Vincule um Pix a uma transação já registrada ou importe como nova.",
+      "Ignore transferências próprias que não devem entrar no orçamento.",
     ],
   },
   {
@@ -185,7 +198,7 @@ export function AppTutorial({ userKey }: AppTutorialProps) {
   const step = getStepForPath(pathname);
   const StepIcon = step.icon;
   const autoOpen = isHydrated && !state.disabled && !state.seen.includes(step.href);
-  const open = manualOpen || autoOpen;
+  const open = manualOpen || (autoOpen && step.href === "/" && state.seen.length === 0);
 
   React.useEffect(() => {
     const onOpenTutorial = () => {

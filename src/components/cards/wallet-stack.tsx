@@ -197,7 +197,7 @@ export function WalletDeck({
 
   return (
     <section className="space-y-4" aria-label="Carteira de cartões">
-      <div className="relative isolate overflow-hidden rounded-[24px] bg-[#101828] p-4 text-white shadow-[0_24px_70px_-42px_rgba(15,23,42,0.85)] sm:p-6 lg:p-8">
+      <div className="relative isolate overflow-hidden rounded-[24px] bg-[#171224] p-4 text-white shadow-[0_24px_70px_-42px_rgba(15,23,42,0.85)] sm:p-6 lg:p-8">
         <div className="pointer-events-none absolute -right-32 -top-40 -z-10 h-96 w-96 rounded-full bg-primary/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-48 left-1/4 -z-10 h-96 w-96 rounded-full bg-violet-500/10 blur-3xl" />
 

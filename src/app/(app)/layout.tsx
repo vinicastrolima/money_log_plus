@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppTutorial } from "@/components/app-tutorial";
 import { DataProvider } from "@/components/data-provider";
-import { FinancialAssistant } from "@/components/financial-assistant/financial-assistant";
+import { bankAccess } from "@/lib/pluggy/access";
 import { Nav } from "@/components/nav";
 
 export default async function AppLayout({
@@ -17,8 +17,9 @@ export default async function AppLayout({
 
   if (!user) redirect("/login");
 
+  const access = bankAccess(user.id);
   return (
-    <DataProvider>
+    <DataProvider bankAccess={access}>
       <div className="min-h-dvh bg-background md:flex">
         <a
           href="#conteudo-principal"
@@ -26,18 +27,17 @@ export default async function AppLayout({
         >
           Pular para o conteúdo
         </a>
-        <Nav userEmail={user.email} />
+        <Nav userId={user.id} userEmail={user.email} showBank={access !== "forbidden"} />
         <main
           id="conteudo-principal"
           tabIndex={-1}
           className="min-w-0 flex-1 pb-[calc(5.75rem+env(safe-area-inset-bottom))] outline-none md:pb-0"
         >
-          <div className="mx-auto w-full max-w-[90rem] px-4 py-5 sm:px-6 sm:py-7 md:px-8 md:py-8 xl:px-10 xl:py-10 2xl:px-12">
+          <div className="mx-auto w-full max-w-[90rem] px-4 py-5 sm:px-6 sm:py-7 md:px-8 md:py-8 xl:px-10 xl:py-9 2xl:px-12">
             {children}
           </div>
         </main>
         <AppTutorial userKey={user.email} />
-        <FinancialAssistant />
       </div>
     </DataProvider>
   );

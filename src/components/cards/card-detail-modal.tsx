@@ -191,7 +191,7 @@ function CardDetailModalContent({
 
   const today = new Date();
   const todayStr = toISODate(today);
-  const invoiceStatus = cardInvoiceStatusByDate(transactions, card.id);
+  const invoiceStatus = cardInvoiceStatusByDate(transactions, card);
   const { total: openTotal } = cardOpenTotals(
     purchases,
     card,

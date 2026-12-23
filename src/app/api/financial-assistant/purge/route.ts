@@ -1,5 +1,6 @@
 import type { FinancialAssistantErrorResponse } from "@/lib/financial-assistant-types";
 import { purgeAssistantMemory } from "@/lib/financial-assistant-memory";
+import { isAssistantOriginAllowed } from "@/lib/financial-assistant-origin";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -14,9 +15,7 @@ function errorResponse(
 }
 
 export async function POST(request: Request) {
-  const requestUrl = new URL(request.url);
-  const origin = request.headers.get("origin");
-  if (origin && origin !== requestUrl.origin) {
+  if (!isAssistantOriginAllowed(request)) {
     return errorResponse(403, {
       code: "forbidden",
       error: "Origem da requisição não permitida.",

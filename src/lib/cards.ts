@@ -21,16 +21,65 @@ export function invoiceDateKey(value: string): string {
   return value.slice(0, 10);
 }
 
-/** Status das faturas geradas (lançamentos com credit_card_id) por vencimento. */
+/**
+ * Vencimento da fatura que um pagamento quita.
+ * O pagamento não precisa cair no dia do vencimento: vale desde o fechamento
+ * daquela fatura até o dia anterior ao próximo fechamento.
+ */
+export function invoiceDueDateForPayment(
+  paymentDate: string,
+  dueDay: number,
+  closingDay: number
+): Date {
+  const payment = parseISODate(paymentDate);
+  let bestClose: Date | null = null;
+  for (let offset = -3; offset <= 2; offset++) {
+    const close = dueDateInMonth(
+      payment.getFullYear(),
+      payment.getMonth() + offset,
+      closingDay
+    );
+    if (close <= payment && (bestClose == null || close > bestClose)) {
+      bestClose = close;
+    }
+  }
+
+  if (!bestClose) {
+    return invoiceDueDateForPurchase(paymentDate, dueDay, closingDay);
+  }
+
+  const dueMonthOffset = closingDay >= dueDay ? 1 : 0;
+  return dueDateInMonth(
+    bestClose.getFullYear(),
+    bestClose.getMonth() + dueMonthOffset,
+    dueDay
+  );
+}
+
+function preferInvoiceStatus(current: TxStatus | undefined, next: TxStatus): TxStatus {
+  if (current === "concluido" || next === "concluido") return "concluido";
+  if (current === "atrasado" || next === "atrasado") return "atrasado";
+  return "pendente";
+}
+
+/**
+ * Status das faturas do cartão, pela data de vencimento.
+ * Um lançamento concluído quita a fatura fechada mesmo que a data do
+ * pagamento seja diferente do vencimento.
+ */
 export function cardInvoiceStatusByDate(
   transactions: InvoiceTxRef[],
-  cardId: string
+  card: Pick<CreditCard, "id" | "due_day" | "closing_day">
 ): Map<string, TxStatus> {
+  const closingDay = cardClosingDay(card as CreditCard);
   const map = new Map<string, TxStatus>();
   for (const tx of transactions) {
-    if (tx.credit_card_id !== cardId) continue;
+    if (tx.credit_card_id !== card.id) continue;
     if (tx.direction != null && tx.direction !== "out") continue;
-    map.set(invoiceDateKey(tx.date), tx.status);
+    const dueDate = toISODate(
+      invoiceDueDateForPayment(invoiceDateKey(tx.date), card.due_day, closingDay)
+    );
+    map.set(dueDate, preferInvoiceStatus(map.get(dueDate), tx.status));
   }
   return map;
 }
