@@ -17,6 +17,9 @@ Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30
 CacheDirectory=money-log-plus
+StateDirectory=money-log-push
+StateDirectoryMode=0700
+Environment=MONEY_PUSH_DIR=/var/lib/money-log-push
 PrivateTmp=yes
 PrivateDevices=yes
 NoNewPrivileges=yes

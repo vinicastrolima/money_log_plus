@@ -12,7 +12,7 @@ sudo bash /home/deploy/apps/money-log-plus/vps/activate.sh --c6
 
 O instalador reutiliza a configuração em `/etc/money-log-plus.env`. Se faltar o titular, informe o e-mail exato do login do Money Log. O instalador confere a conta ativa no banco e salva o UUID. Ele pede somente os campos ausentes da Pluggy, com digitação oculta. Pressione Enter em um campo vazio para adiar a configuração sem salvar dados parciais. A publicação do app pode prosseguir mesmo assim. Para corrigir dados já preenchidos ou escolher entre várias contas correntes, use `sudoedit /etc/money-log-plus.env` e repita o comando acima.
 
-O instalador inicia uma consulta e programa as próximas para 00h15, 06h15, 12h15 e 18h15 de Brasília. O timer do systemd funciona com o app fechado e recupera uma execução perdida após reiniciar a VPS. **Contas → Sugestões** mostra vínculos possíveis para confirmação. O horário da última consulta bem-sucedida aparece ao lado do saldo. Se o extrato mudar durante a revisão, recarregue as sugestões e confira o lançamento novamente.
+O instalador inicia uma consulta e programa as próximas a cada 15 minutos. A frequência de atualização do banco na Pluggy é independente. Ative os avisos de Pix em Contas em cada aparelho. As chaves VAPID e inscrições ficam em /var/lib/money-log-push na VPS. O timer do systemd funciona com o app fechado e recupera uma execução perdida após reiniciar a VPS. **Contas → Sugestões** mostra vínculos possíveis para confirmação. O horário da última consulta bem-sucedida aparece ao lado do saldo. Se o extrato mudar durante a revisão, recarregue as sugestões e confira o lançamento novamente.
 
 O serviço isolado recebe `rest.env` como credencial do systemd e emite um token de 60 segundos para o titular com o papel `authenticated`. O Next.js não recebe a chave de assinatura. A consulta passa por HTTPS local, na mesma rota autenticada do botão Sincronizar. O serviço solicita uma resposta sem extrato e não chama a rota de revisão. O arquivo privado `/etc/money-log-plus/pluggy-schedule.env` identifica o titular do agendamento para o serviço e o app.
 
@@ -74,3 +74,9 @@ Para suspender a integração, revogue o acesso no Passport e retire as credenci
 
 - `npm test` testa a API pessoal com respostas simuladas, a paginação [por cursor](https://docs.pluggy.ai/en/reference/transaction/transactions-list-by-cursor), o controle de acesso, o período e a revisão.
 - `bash scripts/test-pluggy-db.sh` cria um PostgreSQL local temporário com Auth simulado. Exige ferramentas do servidor PostgreSQL com pgcrypto, executadas por usuário comum. Verifica RLS entre usuários, repetição de consultas, revisão e rollback sem acessar o Supabase remoto.
+
+## Avisos de Pix
+
+No iPhone, instale o Money Log Plus na Tela de Início e abra pelo ícone. Em **Contas → Avisos de Pix**, ative em cada dispositivo pessoal. Ao ativar, o extrato atual vira referência. Os próximos Pix efetivados e ainda sem decisão geram avisos genéricos. Desative antes de compartilhar o aparelho. A entrega depende da conexão, das permissões e da atualização do banco na Pluggy.
+
+Se a aplicação estiver disponível no Dashboard da Pluggy, gere o segredo de assinatura em Webhooks, coloque-o em `PLUGGY_WEBHOOK_SECRET` com `sudoedit /etc/money-log-plus.env` e reinicie `money-log-plus`. Cadastre `https://moneylog.vcldev.com.br/api/open-finance/webhook` para `transactions/created` e `item/updated`. Sem segredo, a rota fica desativada e a consulta periódica continua. Consulte [a documentação](https://docs.pluggy.ai/en/docs/developer-tools/webhooks-ref). O diagnóstico `sudo node vps/pluggy/check.mjs` verifica leitura pela API e disponibilidade de cartão. A permissão para gerenciar pelo Dashboard é separada.

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, ChevronRight, Clock3, ExternalLink, Landmark, Link2, RefreshCw } from "lucide-react";
 import { useData } from "@/components/data-provider";
+import { PixPush } from "@/components/pix-push";
 import { BankReview } from "@/components/bank-review";
 import { bankTime } from "@/components/bank-summary";
 import { HideValuesToggle } from "@/components/hide-values-toggle";
@@ -81,8 +82,15 @@ function BankStatement() {
     async function load() {
       try {
         const current = await fetchBank("transactions", undefined, signal);
+        if (signal.aborted) return;
         setData(current);
-        if (!current.scheduled && current.autoSyncDue && !signal.aborted) {
+        const id = new URLSearchParams(window.location.search).get("pix");
+        if (id) {
+          const entry = current.entries.find(e => e.id === id && e.is_pix);
+          if (entry && !entry.decision) setActive(entry);
+          else setNotice(entry ? "Este Pix já foi revisado." : "Pix indisponível no extrato atual.");
+          window.history.replaceState(null, "", "/contas");
+        } else if (!current.scheduled && current.autoSyncDue && !signal.aborted) {
           setData(await fetchBank("sync", {}, signal));
         }
       } catch (e) {
@@ -189,7 +197,7 @@ function BankStatement() {
         <div className="space-y-1 text-xs text-muted sm:text-right sm:text-sm">
           {data?.scheduled && (
             <p className="flex items-center gap-1.5 font-semibold text-primary sm:justify-end">
-              <Clock3 size={15} aria-hidden /> Consulta automática a cada 6 horas
+              <Clock3 size={15} aria-hidden /> Consulta automática a cada 15 minutos
             </p>
           )}
           {account?.updated_at && <p>Dados de {bankTime(account.updated_at)}</p>}
@@ -199,6 +207,7 @@ function BankStatement() {
           </a>
         </div>
       </Card>
+      <PixPush />
       {!active && error && <p role="alert" className="text-sm text-expense">{error}</p>}
       {notice && <p role="status" className="text-sm text-income">{notice}</p>}
       {!active && needsReload && reloadPrompt}
@@ -270,7 +279,7 @@ function BankStatement() {
           {error && <p role="alert" className="mt-3 text-sm text-expense">{error}</p>}
         </Modal>
       )}
-      {active && !needsReload && <BankReview entry={active} matches={matches.get(active.id) ?? []}
+      {active && !loading && !needsReload && <BankReview entry={active} matches={matches.get(active.id) ?? []}
         error={error} busy={busy} save={submit} close={() => { setActive(null); setError(""); }} />}
     </div>
   );

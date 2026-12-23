@@ -54,7 +54,7 @@ if [[ ${1:-} == --c6 ]]; then
   if /usr/bin/python3 -I vps/pluggy/configure.py; then
     schedule=true
     install -m 644 vps/pluggy/sync_pluggy.py "$app/backend/"
-    install -m 644 vps/pluggy/money-log-pluggy.{service,timer} /etc/systemd/system/
+    install -m 644 vps/pluggy/money-log-pluggy.{service,timer,path} /etc/systemd/system/
   elif [[ $? == 2 ]]; then
     echo 'Configuração do C6 adiada. Execute novamente com --c6 quando tiver os dados.'
   else
@@ -113,7 +113,8 @@ for endpoint in auth/v1/user rest/v1/transactions api/open-finance/accounts; do
 done
 printf 'Money Log Plus publicado em https://%s\n' "$host"
 if [[ $schedule == true ]]; then
-  systemctl enable --now money-log-pluggy.timer
+  systemctl enable --now money-log-pluggy.path money-log-pluggy.timer
+  systemctl restart money-log-pluggy.timer
   systemctl is-active --quiet money-log-pluggy.timer
   systemctl list-timers --no-pager money-log-pluggy.timer
   started=$(date +%s)

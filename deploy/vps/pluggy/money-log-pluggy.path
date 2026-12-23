@@ -1,0 +1,10 @@
+[Unit]
+Description=Consultar a Pluggy após webhook assinado
+After=money-log-plus.service
+
+[Path]
+PathChanged=/var/lib/money-log-push/sync-request
+Unit=money-log-pluggy.service
+
+[Install]
+WantedBy=multi-user.target

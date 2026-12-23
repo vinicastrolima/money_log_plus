@@ -3,6 +3,7 @@ import { fetchAllRows } from "@/lib/api/query";
 import { requireApiUser, type ApiContext } from "@/lib/api/session";
 import { fetchStatement, PluggyError } from "./provider";
 import { statementPeriod, type BankEntry } from "./statement";
+import { notifyPix } from "./push";
 import { bankAccess } from "./access";
 
 const storageError = () => jsonError(503,
@@ -84,6 +85,7 @@ export async function syncStatement(ctx: ApiContext, minimal = false) {
     p_updated: result.updatedAt, p_synced: now.toISOString(), p_entries: result.transactions,
   });
   if (error) return storageError();
+  await notifyPix(ctx).catch(() => console.warn("Falha ao processar avisos de Pix."));
   if (minimal) return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
   return snapshot(ctx);
 }

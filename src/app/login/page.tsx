@@ -20,6 +20,11 @@ export default function LoginPage() {
   const [message, setMessage] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
+  function destination() {
+    const id = new URLSearchParams(window.location.search).get("pix");
+    return id && /^[a-f0-9-]{36}$/i.test(id) ? "/contas?pix=" + id : "/";
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -30,7 +35,7 @@ export default function LoginPage() {
         const { data, error } = await supabase.auth.signUp({ email, password });
         if (error) throw error;
         if (data.session) {
-          router.replace("/");
+          router.replace(destination());
           router.refresh();
           return;
         }
@@ -43,7 +48,7 @@ export default function LoginPage() {
           password,
         });
         if (error) throw error;
-        router.push("/");
+        router.push(destination());
         router.refresh();
       }
     } catch (err: unknown) {

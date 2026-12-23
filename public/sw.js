@@ -77,3 +77,20 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+const pixId = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+self.addEventListener("push", event => {
+  const id = event.data?.json()?.id;
+  if (!pixId.test(id)) return;
+  event.waitUntil(self.registration.showNotification("Money Log Plus", {
+    body: "Novo Pix no C6. Toque para revisar.",
+    icon: "/ml-icon-192.png", tag: "pix-" + id, data: {id},
+  }));
+});
+
+self.addEventListener("notificationclick", event => {
+  const id = event.notification.data?.id;
+  event.notification.close();
+  const path = pixId.test(id) ? "/contas?pix=" + id : "/";
+  event.waitUntil(self.clients.openWindow(path));
+});

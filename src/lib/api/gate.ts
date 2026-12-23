@@ -1,4 +1,5 @@
 const PUBLIC_API_PATHS = new Set([
+  "/api/open-finance/webhook",
   "/api/v1/auth/login",
   "/api/v1/auth/refresh",
 ]);
