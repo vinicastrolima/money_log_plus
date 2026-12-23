@@ -1,4 +1,5 @@
 import type { Direction, Transaction, TxType } from "@/lib/types";
+import type { CardFeed } from "./card";
 
 export interface BankAccount {
   balance: number;
@@ -18,6 +19,7 @@ export interface BankEntry {
 }
 
 export interface Statement {
+  card?: CardFeed;
   account: BankAccount | null;
   entries: BankEntry[];
   linkedTransactionIds: string[];

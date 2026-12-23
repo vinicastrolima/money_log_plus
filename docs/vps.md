@@ -29,7 +29,7 @@ Prepare a estrutura abaixo como usuário `deploy`, com `umask 077`. Envie apenas
 | Caminho relativo | Conteúdo |
 | --- | --- |
 | `vps/` | Arquivos revisados de [deploy/vps](../deploy/vps), incluindo `db/` |
-| `release-local/` | Código do app, public, manifestos de dependências, lockfile e configurações de build |
+| `release-local/` | Código do app, public, manifestos de dependências, lockfile, configurações de build e `supabase/migrations/20261223000200_pluggy_cards.sql` |
 | `runtime.env` | Configurações privadas de OpenAI, Pluggy e fuso horário, com permissão 600 |
 | `local/schema.sql` | [Esquema atual da aplicação](../supabase/schema.sql) |
 | `local/bin/auth.tar.xz` | [Supabase Auth 2.200.0 para Linux amd64](https://github.com/supabase/auth/releases/download/v2.200.0/auth-v2.200.0-amd64.tar.xz) |
@@ -80,7 +80,7 @@ A [ativação](../deploy/vps/activate.sh) chama o [instalador dos serviços de d
 
 - Os executáveis do GoTrue e do PostgREST ficam em `/opt/money-log-plus/backend`. As configurações ficam em `/etc/money-log-plus/auth.env` e `/etc/money-log-plus/rest.env`, com permissão 600.
 - O Next.js usa `/opt/money-log-plus/current`, que aponta para uma versão em `/opt/money-log-plus/releases`. A primeira ativação copia `local/app.env` para `/etc/money-log-plus.env`. Por padrão, o arquivo de produção existente é preservado. Confira o par de variáveis públicas e `MONEY_LOG_ORIGIN=https://moneylog.vcldev.com.br`.
-- Para [agendar as consultas do C6](pluggy.md#agendar-a-consulta-na-vps), use `sudo bash vps/activate.sh --c6`. Essa opção completa os campos ausentes da Pluggy no arquivo privado e instala o timer. A ativação comum mantém o agendamento que já existir.
+- Para [agendar as consultas do C6](pluggy.md#agendar-a-consulta-na-vps), use `sudo bash vps/activate.sh --c6`. Na primeira migração do cartão o instalador cria uma cópia privada com `pg_dump` em `/var/backups/money-log-plus`, confere o índice e aplica as funções em uma transação. Proteja e copie o backup para fora do servidor. A opção completa os campos ausentes da Pluggy, habilita o cartão e instala o timer. A ativação comum mantém o agendamento que já existir.
 - Para uma atualização de interface, repita apenas o build e a ativação. Não gere chaves novas nem repita a importação. Aplique futuras migrações SQL no banco ativo com backup recente e confira as permissões locais.
 
 ## 4. Validar antes de encerrar o uso da nuvem

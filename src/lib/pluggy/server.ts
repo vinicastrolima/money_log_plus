@@ -1,9 +1,10 @@
 import { json, jsonError } from "@/lib/api/http";
 import { fetchAllRows } from "@/lib/api/query";
 import { requireApiUser, type ApiContext } from "@/lib/api/session";
-import { fetchStatement, PluggyError } from "./provider";
+import { fetchCardStatement, fetchStatement, PluggyError } from "./provider";
 import { statementPeriod, type BankEntry } from "./statement";
-import { notifyPix } from "./push";
+import { notifyCards, notifyPix } from "./push";
+import type { CardEntry, CardFeed } from "./card";
 import { bankAccess } from "./access";
 
 const storageError = () => jsonError(503,
@@ -38,6 +39,31 @@ async function currentAccount({ supabase, user }: ApiContext) {
   return data;
 }
 
+export function cardsEnabled() {
+  return process.env.PLUGGY_CARD_SYNC === "true";
+}
+
+async function cardSnapshot(ctx: ApiContext, bankSync?: string): Promise<CardFeed> {
+  const item = process.env.PLUGGY_ITEM_ID!.trim();
+  const empty: CardFeed = { status: "error", cardId: null, syncedAt: null, updatedAt: null, entries: [] };
+  const { data, error } = await ctx.supabase.from("pluggy_card_accounts")
+    .select("account_id,credit_card_id,synced_at,updated_at,status")
+    .eq("user_id", ctx.user.id).eq("item_id", item).maybeSingle();
+  if (error || !data) return empty;
+  const stale = bankSync && Date.parse(bankSync) > Date.parse(data.synced_at);
+  const status = stale ? "error" : data.status;
+  const entries = data.credit_card_id && data.account_id
+    ? await fetchAllRows<CardEntry>((from, to) => ctx.supabase.from("pluggy_card_entries")
+      .select("id,date,description,amount,total_amount,installments,installment,status,decision,purchase_id,reason,updated_at")
+      .eq("user_id", ctx.user.id).eq("item_id", item).eq("account_id", data.account_id)
+      .eq("credit_card_id", data.credit_card_id)
+      .gte("reported_on", statementPeriod(new Date(data.synced_at)).from)
+      .order("reported_on", { ascending: false }).order("created_at", { ascending: false }).order("id")
+      .range(from, to))
+    : [];
+  return { status, cardId: data.credit_card_id, syncedAt: data.synced_at, updatedAt: data.updated_at, entries };
+}
+
 export async function snapshot(ctx: ApiContext, summaryOnly = false) {
   const row = await currentAccount(ctx);
   const account = row && {
@@ -63,7 +89,8 @@ export async function snapshot(ctx: ApiContext, summaryOnly = false) {
   const scheduled = process.env.PLUGGY_SCHEDULED_FOR === ctx.user.id;
   const autoSyncDue = !scheduled && process.env.PLUGGY_AUTO_SYNC === "true" &&
     (!row || statementPeriod(new Date(row.synced_at)).to !== statementPeriod(new Date()).to);
-  return json({ account, entries, linkedTransactionIds, autoSyncDue, scheduled });
+  const card = cardsEnabled() ? await cardSnapshot(ctx, row?.synced_at) : undefined;
+  return json({ account, entries, linkedTransactionIds, autoSyncDue, scheduled, card });
 }
 
 export async function syncStatement(ctx: ApiContext, minimal = false) {
@@ -74,18 +101,45 @@ export async function syncStatement(ctx: ApiContext, minimal = false) {
   }
   const { from, to } = statementPeriod(now);
   const itemId = process.env.PLUGGY_ITEM_ID!.trim();
-  const result = await fetchStatement({
+  const config = {
     clientId: process.env.PLUGGY_CLIENT_ID!.trim(),
     clientSecret: process.env.PLUGGY_CLIENT_SECRET!.trim(),
     itemId,
     accountId: process.env.PLUGGY_ACCOUNT_ID?.trim() || undefined,
-  }, from, to);
+    cardAccountId: process.env.PLUGGY_CARD_ACCOUNT_ID?.trim() || undefined,
+  };
+  // A falta de acesso ao cartão não impede a atualização da conta corrente.
+  const [result, credit] = await Promise.all([
+    fetchStatement(config, from, to),
+    cardsEnabled() ? fetchCardStatement(config, from, to).catch(() => undefined) : null,
+  ]);
   const { error } = await ctx.supabase.rpc("save_pluggy_statement", {
     p_item: itemId, p_account: result.accountId, p_balance: result.balance,
     p_updated: result.updatedAt, p_synced: now.toISOString(), p_entries: result.transactions,
   });
   if (error) return storageError();
-  await notifyPix(ctx).catch(() => console.warn("Falha ao processar avisos de Pix."));
-  if (minimal) return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  let partial = false;
+  if (cardsEnabled()) {
+    try {
+      if (credit === undefined) throw Error();
+      const saved = await ctx.supabase.rpc("save_pluggy_card", {
+        p_item: itemId, p_account: credit?.accountId ?? null,
+        p_card: process.env.PLUGGY_LOCAL_CARD_ID?.trim() || null,
+        p_updated: credit?.updatedAt ?? null, p_synced: now.toISOString(),
+        p_entries: credit?.transactions ?? [],
+      });
+      partial = !!saved.error || saved.data !== "ok";
+    } catch {
+      partial = true;
+    }
+    if (partial) console.warn("Consulta parcial do C6. Confira o cartão em Contas.");
+  }
+  await Promise.all([
+    notifyPix(ctx).catch(() => console.warn("Falha ao processar avisos de Pix.")),
+    cardsEnabled() && !partial
+      ? notifyCards(ctx).catch(() => console.warn("Falha ao processar avisos de cartão."))
+      : null,
+  ]);
+  if (minimal) return new Response(null, { status: partial ? 207 : 204, headers: { "Cache-Control": "no-store" } });
   return snapshot(ctx);
 }

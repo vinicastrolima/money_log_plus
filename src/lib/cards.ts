@@ -165,12 +165,11 @@ export function invoiceDueDateForPurchase(
 
 /** Calcula valor de cada parcela (última absorve centavos). */
 export function splitInstallments(total: number, count: number): number[] {
-  const base = Math.floor((total / count) * 100) / 100;
-  const amounts = Array.from({ length: count }, () => base);
-  const sum = base * count;
-  const remainder = Math.round((total - sum) * 100) / 100;
-  amounts[count - 1] = Math.round((amounts[count - 1] + remainder) * 100) / 100;
-  return amounts;
+  // A fatura do servidor usa a mesma divisão em centavos inteiros.
+  const cents = Math.round(total * 100);
+  const base = Math.floor(cents / count);
+  return Array.from({ length: count }, (_, i) =>
+    (i === count - 1 ? cents - base * (count - 1) : base) / 100);
 }
 
 /** Soma das antecipações de um cartão para um vencimento. */

@@ -166,7 +166,10 @@ export function DataProvider({ children, bankAccess }: {
         supabase.from("categories").select("*").order("name"),
         supabase.from("recurrence_rules").select("*").order("created_at"),
         supabase.from("credit_cards").select("*").order("name"),
-        supabase.from("card_purchases").select("*").order("purchase_date", { ascending: false }),
+        fetchAllRows<CardPurchase>((from, to) =>
+          supabase.from("card_purchases").select("*").order("purchase_date", { ascending: false })
+            .order("id").range(from, to)
+        ).catch(() => null),
         supabase.from("card_subscriptions").select("*").order("description"),
         supabase
           .from("card_invoice_prepayments")
@@ -195,13 +198,13 @@ export function DataProvider({ children, bankAccess }: {
       supabase.from("transactions").select("*")
         .order("date", { ascending: false }).order("id").range(from, to)
     ).catch(() => null);
-    setLedgerUnavailable(ledger === null);
+    setLedgerUnavailable(ledger === null || purchaseRes === null);
 
     setCategories((catRes.data as Category[]) ?? []);
     if (ledger) setTransactions(ledger);
     setRecurrenceRules(rules);
     setCreditCards((cardRes.data as CreditCard[]) ?? []);
-    setCardPurchases((purchaseRes.data as CardPurchase[]) ?? []);
+    if (purchaseRes) setCardPurchases(purchaseRes);
     setCardSubscriptions((subRes.data as CardSubscription[]) ?? []);
     setCardPrepayments((prepayRes.data as CardInvoicePrepayment[]) ?? []);
 
@@ -248,8 +251,15 @@ export function DataProvider({ children, bankAccess }: {
       prepaymentsSnapshot?: CardInvoicePrepayment[]
     ) => {
       const card = cardSnapshot ?? creditCards.find((c) => c.id === cardId);
+      if (!card) return;
+      // Usa o estado persistido sob o mesmo bloqueio da sincronização do C6.
+      // O cliente pode estar aberto desde antes da última consulta da VPS.
+      const { error } = await supabase.rpc("refresh_card_invoices", { p_card: cardId, p_prune: true });
+      if (!error) return;
+      if (error.code !== "PGRST202") throw error;
+      // Compatibilidade com instalações sem a migração de cartões.
       const catId = getCartaoCategoryId();
-      if (!card || !catId) return;
+      if (!catId) return;
       const purchases =
         purchasesSnapshot?.filter((p) => p.credit_card_id === cardId) ??
         cardPurchases.filter((p) => p.credit_card_id === cardId);
@@ -609,6 +619,16 @@ export function DataProvider({ children, bankAccess }: {
     async (id: string, input: CardPurchaseInput) => {
       const userId = await getUserId();
       if (!userId) return;
+      const current = cardPurchases.find(p => p.id === id);
+      if (current && current.credit_card_id === input.credit_card_id &&
+          current.total_amount === input.total_amount && current.installments === input.installments &&
+          current.purchase_date === input.purchase_date && current.description === input.description) {
+        const { error } = await supabase.from("card_purchases").update({ category_id: input.category_id })
+          .eq("id", id).eq("user_id", userId).select("id").single();
+        if (error) throw error;
+        await load();
+        return;
+      }
       const { data, error } = await supabase
         .from("card_purchases")
         .update(input)

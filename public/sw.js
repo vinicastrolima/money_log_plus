@@ -78,19 +78,49 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-const pixId = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const entryId = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+
+function notificationEntry(data) {
+  const card = data?.purchaseId !== undefined;
+  const id = card ? data.purchaseId : data?.id;
+  if (typeof id !== "string" || !entryId.test(id)) return null;
+  return {id, kind: card ? "compra" : "pix"};
+}
+
 self.addEventListener("push", event => {
-  const id = event.data?.json()?.id;
-  if (!pixId.test(id)) return;
+  let entry;
+  try {
+    entry = notificationEntry(event.data?.json());
+  } catch {
+    return;
+  }
+  if (!entry) return;
+  const {id, kind} = entry;
   event.waitUntil(self.registration.showNotification("Money Log Plus", {
-    body: "Novo Pix no C6. Toque para revisar.",
-    icon: "/ml-icon-192.png", tag: "pix-" + id, data: {id},
+    body: kind === "compra" ? "Nova compra no cartão C6. Toque para conferir." : "Novo Pix no C6. Toque para revisar.",
+    icon: "/ml-icon-192.png", tag: kind + "-" + id,
+    data: kind === "compra" ? {purchaseId:id} : {id},
   }));
 });
 
+async function openEntry(path) {
+  const windows = await self.clients.matchAll({type:"window", includeUncontrolled:true});
+  const app = windows.find(client => new URL(client.url).origin === self.location.origin);
+  if (app) {
+    try {
+      const page = await app.navigate(path);
+      if (page) return await page.focus();
+    } catch {
+      // A janela pode ter sido fechada antes da navegação.
+    }
+  }
+  return self.clients.openWindow(path);
+}
+
 self.addEventListener("notificationclick", event => {
-  const id = event.notification.data?.id;
+  const entry = notificationEntry(event.notification.data);
   event.notification.close();
-  const path = pixId.test(id) ? "/contas?pix=" + id : "/";
-  event.waitUntil(self.clients.openWindow(path));
+  event.waitUntil(entry
+    ? openEntry("/contas?" + entry.kind + "=" + entry.id)
+    : self.clients.openWindow("/"));
 });

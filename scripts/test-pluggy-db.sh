@@ -34,7 +34,10 @@ grant usage on schema auth to authenticated;
 \i supabase/schema.sql
 \i supabase/migrations/20261223000100_pluggy.sql
 \i deploy/vps/pluggy/auto.sql
+\i supabase/migrations/20261223000200_pluggy_cards.sql
+\i supabase/migrations/20261223000200_pluggy_cards.sql
 grant select on categories to authenticated;
+grant select, insert, update, delete on card_purchases,card_subscriptions,card_invoice_prepayments to authenticated;
 grant select, insert, update, delete on transactions, credit_cards to authenticated;
 insert into auth.users (id) values ('00000000-0000-0000-0000-000000000001'),
                                   ('00000000-0000-0000-0000-000000000002');
@@ -145,5 +148,6 @@ begin
   assert exists(select from transactions where amount=17 and category_id=cat);
 end;
 $$;
+\i scripts/test-pluggy-cards.sql
 SQL
 echo 'Pluggy no PostgreSQL local: sincronização, revisão, RLS e rollback OK.'

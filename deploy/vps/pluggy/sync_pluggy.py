@@ -1,4 +1,4 @@
-"""Consulta somente a rota de sincronização. Não importa nem vincula lançamentos."""
+"""Consulta a rota autenticada de sincronização. Decisões manuais ficam no app."""
 import os
 from pathlib import Path
 import subprocess
@@ -36,7 +36,9 @@ def sync():
     if result.returncode:
         sys.exit("Não foi possível confirmar a consulta pelo HTTPS local.")
     if result.stdout == "204":
-        print("Extrato do C6 atualizado. Revise as sugestões em Contas.")
+        print("Conta e cartão C6 consultados. Revise as sugestões em Contas.")
+    elif result.stdout == "207":
+        sys.exit("Conta atualizada, cartão C6 não confirmado. Confira o cartão em Contas e no Passport.")
     elif result.stdout == "429":
         print("O extrato já foi consultado no último minuto.")
     else:

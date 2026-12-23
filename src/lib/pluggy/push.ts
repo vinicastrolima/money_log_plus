@@ -5,7 +5,7 @@ import type { ApiContext } from "@/lib/api/session";
 import { fetchAllRows } from "@/lib/api/query";
 import { json, jsonError } from "@/lib/api/http";
 
-type Device = { subscription: PushSubscription; seen: string[] };
+type Device = { subscription: PushSubscription; seen: string[]; seenCards?: string[] };
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const directory = () => process.env.MONEY_PUSH_DIR;
 const prefix = (ctx: ApiContext) => hash(ctx.user.id + ":" + process.env.PLUGGY_ITEM_ID) + "-";
@@ -42,7 +42,7 @@ async function save(file: string, device: Device) {
   await rename(file + ".tmp", file);
 }
 
-async function pending(ctx: ApiContext) {
+async function pendingPix(ctx: ApiContext) {
   let query = ctx.supabase.from("pluggy_accounts").select("account_id,synced_at")
     .eq("user_id", ctx.user.id).eq("item_id", process.env.PLUGGY_ITEM_ID!.trim());
   if (process.env.PLUGGY_ACCOUNT_ID?.trim()) query = query.eq("account_id", process.env.PLUGGY_ACCOUNT_ID.trim());
@@ -52,6 +52,17 @@ async function pending(ctx: ApiContext) {
     .select("id,decision").eq("user_id", ctx.user.id).eq("account_id", data.account_id)
     .eq("seen_at", data.synced_at).eq("is_pix", true)
     .order("id").range(from,to))).filter(row => !row.decision || row.decision === "import").map(row => row.id);
+}
+
+async function pendingCards(ctx: ApiContext) {
+  // O banco marca só compras novas, inclusive as que precisam de revisão.
+  const {data, error} = await ctx.supabase.from("pluggy_card_entries").select("id")
+    .eq("user_id", ctx.user.id).eq("item_id", process.env.PLUGGY_ITEM_ID!.trim())
+    .eq("notify", true).order("created_at", {ascending:false}).order("id").range(0, 499);
+  // A ativação dos avisos de Pix continua disponível antes da migração do cartão.
+  if (error?.code === "42P01" || error?.code === "PGRST205") return [];
+  if (error) throw error;
+  return (data ?? []).map(row => row.id as string);
 }
 
 export function deviceSettings(ctx: ApiContext, body: Record<string,unknown> | null) {
@@ -69,33 +80,48 @@ export function deviceSettings(ctx: ApiContext, body: Record<string,unknown> | n
     if (body.action === "off") await rm(file, {force:true});
     else if (body.action === "on") {
       const subscription = {endpoint:s.endpoint, keys:{auth:s.keys.auth,p256dh:s.keys.p256dh}};
-      await save(file, {subscription, seen:await pending(ctx)});
+      const [seen, seenCards] = await Promise.all([pendingPix(ctx), pendingCards(ctx)]);
+      await save(file, {subscription, seen, seenCards});
     } else return jsonError(400,"Ação inválida.");
     return json({ok:true});
   });
 }
 
-export async function notifyPix(ctx: ApiContext) {
+export function notifyPix(ctx: ApiContext) {
+  return notify(ctx, "pix");
+}
+
+export function notifyCards(ctx: ApiContext) {
+  return notify(ctx, "card");
+}
+
+async function notify(ctx: ApiContext, kind: "pix" | "card") {
   if (!directory()) return;
   await exclusive(async () => {
     const files = (await readdir(directory()!)).filter(f => f.startsWith(prefix(ctx)) && f.endsWith(".json"));
     if (!files.length) return;
-    const ids = await pending(ctx);
+    const ids = await (kind === "card" ? pendingCards(ctx) : pendingPix(ctx));
+    if (!ids.length) return;
     const vapidDetails = {subject:"https://moneylog.vcldev.com.br", ...await keys()};
+    const field = kind === "card" ? "seenCards" : "seen";
     for (const name of files) {
       const file = directory() + "/" + name;
       const device: Device = JSON.parse(await readFile(file,"utf8"));
-      const seen = new Set(device.seen);
+      // Inscrições anteriores ao cartão já têm o histórico de Pix em "seen".
+      const seen = new Set(device[field] ?? []);
       for (const id of ids.filter(id => !seen.has(id)).slice(0, 10)) {
+        const payload = kind === "card" ? {purchaseId:id} : {id};
+        const topic = hash(kind === "card" ? "card:" + id : id).slice(0,32);
         try {
-          await sendNotification(device.subscription, JSON.stringify({id}),
-            {vapidDetails, TTL:86400, timeout:5000, urgency:"high", topic:hash(id).slice(0,32)});
+          await sendNotification(device.subscription, JSON.stringify(payload),
+            {vapidDetails, TTL:86400, timeout:5000, urgency:"high", topic});
         } catch (e) {
           if ([404,410].includes((e as {statusCode:number}).statusCode)) await rm(file,{force:true});
-          else console.warn("Entrega de Pix pendente para nova tentativa.");
+          else console.warn("Aviso pendente para nova tentativa.");
           break;
         }
-        device.seen = [...device.seen,id].slice(-20000);
+        seen.add(id);
+        device[field] = [...seen].slice(-20000);
         await save(file, device);
       }
     }

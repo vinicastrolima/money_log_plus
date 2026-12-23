@@ -51,6 +51,21 @@ if [[ ! -e /etc/money-log-plus.env ]]; then
 fi
 schedule=false
 if [[ ${1:-} == --c6 ]]; then
+  # A base em uso permanece no mesmo cluster. Backup privado antes da primeira migração.
+  sql=release-local/supabase/migrations/20261223000200_pluggy_cards.sql
+  test -s "$sql" || { echo 'Falta a migração do cartão no build.' >&2; exit 1; }
+  postgres=(runuser -u money-log-db -- /usr/lib/postgresql/16/bin/psql -Xqw -v ON_ERROR_STOP=1
+    -h /run/money-log-db -p 5487 -U postgres -d money_log_plus)
+  installed=$("${postgres[@]}" -Atc "select to_regclass('public.pluggy_card_entries') is not null")
+  if [[ $installed != t ]]; then
+    install -d -m 700 /var/backups/money-log-plus
+    backup=$(mktemp /var/backups/money-log-plus/pre-card-XXXXXXXX.dump)
+    runuser -u money-log-db -- /usr/lib/postgresql/16/bin/pg_dump -w -Fc \
+      -h /run/money-log-db -p 5487 -U postgres -d money_log_plus > "$backup"
+    /usr/lib/postgresql/16/bin/pg_restore --list "$backup" > /dev/null
+    echo "Backup anterior à migração salvo em $backup"
+  fi
+  cat vps/pluggy/auto.sql "$sql" | "${postgres[@]}" --single-transaction -f -
   if /usr/bin/python3 -I vps/pluggy/configure.py; then
     schedule=true
     install -m 644 vps/pluggy/sync_pluggy.py "$app/backend/"
@@ -113,19 +128,16 @@ for endpoint in auth/v1/user rest/v1/transactions api/open-finance/accounts; do
 done
 printf 'Money Log Plus publicado em https://%s\n' "$host"
 if [[ $schedule == true ]]; then
-  # Substitui apenas a função de sincronização, sem reprocessar o histórico.
-  runuser -u money-log-db -- /usr/lib/postgresql/16/bin/psql -Xqw -v ON_ERROR_STOP=1 \
-    -h /run/money-log-db -p 5487 -U postgres -d money_log_plus < vps/pluggy/auto.sql
   systemctl enable --now money-log-pluggy.path money-log-pluggy.timer
   systemctl restart money-log-pluggy.timer
   systemctl is-active --quiet money-log-pluggy.timer
   systemctl list-timers --no-pager money-log-pluggy.timer
   started=$(date +%s)
   if systemctl start money-log-pluggy.service; then
-    echo 'Consulta do C6 confirmada. Abra Contas → Sugestões para revisar.'
+    echo 'Serviço do C6 executado. Confira a última consulta em Contas → Crédito.'
   else
     journalctl -u money-log-pluggy.service --since="@$started" --no-pager -o cat |
-      grep -E '^Consulta do C6 não confirmada \(HTTP [0-9]{3}\)|^Não foi possível confirmar a consulta pelo HTTPS local\.' |
+      grep -E '^Consulta do C6 não confirmada \(HTTP [0-9]{3}\)|^Não foi possível confirmar a consulta pelo HTTPS local\.|^Conta atualizada, cartão C6 não confirmado\.' |
       tail -n 1 >&2 || true
     echo 'Agendamento ativo, mas a consulta falhou. Confira Contas → Sincronizar e a autorização no Passport.' >&2
     exit 1

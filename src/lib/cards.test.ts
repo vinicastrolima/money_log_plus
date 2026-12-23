@@ -101,6 +101,9 @@ describe("invoiceDueDateForPurchase", () => {
 });
 
 describe("splitInstallments / prepayments", () => {
+  it("preserva os centavos inteiros mesmo quando a divisão em ponto flutuante arredonda para baixo", () => {
+    expect(splitInstallments(2.90, 5)).toEqual([0.58, 0.58, 0.58, 0.58, 0.58]);
+  });
   it("divide e joga centavos na última parcela", () => {
     expect(splitInstallments(100, 3)).toEqual([33.33, 33.33, 33.34]);
     expect(splitInstallments(100, 3).reduce((a, b) => a + b, 0)).toBeCloseTo(

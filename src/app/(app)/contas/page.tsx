@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, Clock3, ExternalLink, Landmark, Link2, RefreshCw } from "lucide-react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, Clock3, CreditCard, ExternalLink, Landmark, Link2, RefreshCw } from "lucide-react";
 import { useData } from "@/components/data-provider";
 import { TransactionModal } from "@/components/transaction-modal";
 import { PixPush } from "@/components/pix-push";
 import { BankReview } from "@/components/bank-review";
+import { needsCardReview } from "@/components/c6-card-matches";
+import { C6CardPanel } from "@/components/c6-card-panel";
+import { C6CardReview, type CardAction } from "@/components/c6-card-review";
 import { bankTime } from "@/components/bank-summary";
 import { HideValuesToggle } from "@/components/hide-values-toggle";
 import { Button } from "@/components/ui/button";
@@ -22,14 +25,14 @@ const decisions = { import: "Importado", link: "Vinculado", ignore: "Ignorado" }
 
 class ReviewConflict extends Error {}
 
-async function fetchBank(path: "transactions" | "sync", body?: object, signal?: AbortSignal): Promise<Statement> {
+async function fetchBank(path: "transactions" | "sync" | "card-review", body?: object, signal?: AbortSignal): Promise<Statement> {
   const res = await fetch("/api/open-finance/" + path, {
     cache: "no-store", signal, method: body ? "POST" : "GET",
     headers: body ? { "Content-Type": "application/json", "X-Money-Log": "1" } : {},
     body: body && JSON.stringify(body),
   });
   if (res.status === 401) throw new Error("Sessão expirada. Entre novamente.");
-  if (res.status === 409 && path === "transactions" && body) throw new ReviewConflict();
+  if (res.status === 409 && path !== "sync" && body) throw new ReviewConflict();
   const result = await res.json();
   if (!res.ok) throw new Error(result.error || "Não foi possível consultar o extrato.");
   return result;
@@ -52,7 +55,7 @@ export default function AccountsPage() {
           <h2 className="text-lg font-semibold">Conectar o C6 pelo Open Finance</h2>
         </div>
         <ol className="list-decimal space-y-3 pl-5 text-sm leading-6 short-screen:space-y-2 xl:row-span-2">
-          <li>Abra o Pluggy Passport e autorize a leitura da conta corrente no app do C6.</li>
+          <li>Abra o Pluggy Passport e autorize a leitura da conta corrente e do cartão de crédito no app do C6.</li>
           <li>Em <strong>Acesso via API</strong>, selecione a conexão do C6 e crie o acesso.</li>
           <li>Configure no servidor as credenciais da Pluggy, o identificador da conexão e o ID do titular no Supabase. Após reiniciar o servidor, volte aqui para sincronizar.</li>
         </ol>
@@ -66,7 +69,7 @@ export default function AccountsPage() {
 }
 
 function BankStatement() {
-  const { loading, ledgerUnavailable, transactions, refresh } = useData();
+  const { loading, ledgerUnavailable, transactions, refresh, updateCardPurchase } = useData();
   const { hidden } = useHideValues();
   const [data, setData] = useState<Statement>();
   const [busy, setBusy] = useState(true);
@@ -74,12 +77,18 @@ function BankStatement() {
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState("all");
   const [active, setActive] = useState<BankEntry | null>(null);
+  const [credit, setCredit] = useState(false);
+  const [cardEntryId, setCardEntryId] = useState<string | null>(null);
+  const cardEntry = data?.card?.entries.find(e => e.id === cardEntryId);
+  const cardReviews = data?.card?.entries.filter(needsCardReview).length;
   const [conflict, setConflict] = useState(false);
   const account = data?.account;
   const [editing, setEditing] = useState<string | null>(null);
   const byId = useMemo(() => new Map(transactions.map(t => [t.id, t])), [transactions]);
   const pendingCategory = (entry: BankEntry) => entry.decision === "import" &&
     !!entry.transaction_id && byId.get(entry.transaction_id)?.category_id === null;
+  // Ao navegar dentro do app, a lista no DataProvider pode ser anterior ao último agendamento.
+  const [refreshOnEntry] = useState(!loading);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -88,9 +97,18 @@ function BankStatement() {
       try {
         const current = await fetchBank("transactions", undefined, signal);
         if (signal.aborted) return;
+        if (refreshOnEntry && current.card) await refresh();
+        if (signal.aborted) return;
         setData(current);
-        const id = new URLSearchParams(window.location.search).get("pix");
-        if (id) {
+        const params = new URLSearchParams(window.location.search);
+        const id = params.get("pix");
+        const purchase = params.get("compra");
+        if (purchase) {
+          setCredit(!!current.card);
+          if (current.card?.entries.some(e => e.id === purchase)) setCardEntryId(purchase);
+          else setNotice("Esta compra está indisponível no extrato atual.");
+          window.history.replaceState(null, "", "/contas");
+        } else if (id) {
           const entry = current.entries.find(e => e.id === id && e.is_pix);
           if (entry?.decision === "import" && entry.transaction_id) setEditing(entry.transaction_id);
           else if (entry && !entry.decision) setActive(entry);
@@ -108,7 +126,17 @@ function BankStatement() {
     }
     void load();
     return () => controller.abort();
-  }, [refresh]);
+  }, [refresh, refreshOnEntry]);
+
+  const resume = useEffectEvent(() => {
+    if (document.visibilityState === "visible" && !active && !editing && !cardEntry && !busy && !conflict) {
+      void reloadSuggestions();
+    }
+  });
+  useEffect(() => {
+    document.addEventListener("visibilitychange", resume);
+    return () => document.removeEventListener("visibilitychange", resume);
+  }, []);
 
   // Uma consulta agendada pode mudar o extrato durante a revisão. Releia
   // a cópia local e os lançamentos sem repetir o POST nem consultar a Pluggy.
@@ -117,9 +145,14 @@ function BankStatement() {
     setBusy(true);
     setError("");
     try {
-      const [current] = await Promise.all([fetchBank("transactions"), refresh()]);
+      const current = await fetchBank("transactions");
+      await refresh();
       setData(current);
       setConflict(false);
+      if (cardEntry && !current.card?.entries.some(e => e.id === cardEntry.id)) {
+        setCardEntryId(null);
+        setNotice("A compra saiu do extrato.");
+      }
       if (active) {
         const next = current.entries.find(e => e.id === active.id && e.decision === active.decision);
         setActive(next ?? null);
@@ -132,22 +165,38 @@ function BankStatement() {
     }
   }
 
-  async function submit(review?: Review) {
+  async function submit(review?: Review | CardAction) {
     if (busy || conflict) return;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      if (review && active && account) {
+      if (review && cardEntry) {
+        if (review.action === "category") {
+          const { id, credit_card_id, description, purchase_date, total_amount, installments } = review.purchase;
+          await updateCardPurchase(id, { credit_card_id, description, purchase_date, total_amount,
+            installments, category_id: review.category });
+          setCardEntryId(null);
+          setNotice("Categoria da compra atualizada.");
+        } else {
+          const result = await fetchBank("card-review", { id: cardEntry.id, updatedAt: cardEntry.updated_at, ...review });
+          setData(result);
+          setCardEntryId(null);
+          await refresh();
+          setNotice(review.action === "restore" ? "Compra devolvida à revisão." : "Revisão da compra salva.");
+        }
+      } else if (review && active && account) {
         const result = await fetchBank("transactions", { id: active.id, syncedAt: account.synced_at, ...review });
         setData(result);
         setActive(null);
         if (review.action === "link" || review.action === "import") await refresh();
         setNotice(review.action === "restore" ? "Movimento devolvido à revisão." : "Revisão salva.");
       } else if (!review) {
-        setData(await fetchBank("sync", {}));
+        const result = await fetchBank("sync", {});
+        setData(result);
         await refresh();
-        setNotice("Extrato atualizado. Confira as categorias e os possíveis vínculos.");
+        setNotice(result.card && result.card.status !== "ok" ? "Conta corrente atualizada. Confira a situação do cartão em Crédito."
+          : "Extrato atualizado. Confira as categorias e os possíveis vínculos.");
       }
     } catch (e) {
       if (e instanceof ReviewConflict) setConflict(true);
@@ -172,7 +221,8 @@ function BankStatement() {
   const reloadPrompt = (
     <div className="space-y-3">
       <p role="alert" className="text-sm">
-        {conflict ? "O extrato ou os lançamentos mudaram. Confira os dados atualizados antes de confirmar."
+        {conflict ? cardEntry ? "Recarregue os dados e confira o vínculo, os valores e as parcelas antes de confirmar."
+          : "O extrato ou os lançamentos mudaram. Confira os dados atualizados antes de confirmar."
           : "Recarregue os lançamentos para conferir as sugestões de vínculo."}
       </p>
       <Button disabled={busy} onClick={reloadSuggestions}>
@@ -184,13 +234,15 @@ function BankStatement() {
 
   return (
     <div className="space-y-(--page-gap)">
-      <PageHeader title="Contas" description="Novas saídas entram como gasto diário. Possíveis duplicatas ficam para revisão."
+      <PageHeader title="Contas" description={data?.card
+        ? "As compras no crédito entram na fatura. Possíveis duplicatas ficam para revisão."
+        : "Novas saídas entram como gasto diário. Possíveis duplicatas ficam para revisão."}
         inlineActions
         actions={<>
           <HideValuesToggle className="size-11" />
           <Button className="max-sm:px-3" disabled={busy || conflict} onClick={() => submit()}>
-            <RefreshCw size={16} className={busy && !active ? "animate-spin" : ""} />
-            {busy && !active ? "Consultando…" : "Sincronizar"}
+            <RefreshCw size={16} className={busy && !active && !cardEntry ? "animate-spin" : ""} />
+            {busy && !active && !cardEntry ? "Consultando…" : "Sincronizar"}
           </Button>
         </>} />
       <Card className="grid items-center gap-3 sm:grid-cols-2 sm:p-6">
@@ -216,11 +268,26 @@ function BankStatement() {
           </a>
         </div>
       </Card>
-      <PixPush />
-      {!active && error && <p role="alert" className="text-sm text-expense">{error}</p>}
+      <PixPush credit={!!data?.card} />
+      {data?.card && (
+        <div className="grid grid-cols-2 gap-1 rounded-2xl border border-border bg-card p-1 sm:max-w-md" role="group" aria-label="Extratos do C6">
+          <Button variant={credit ? "ghost" : "secondary"} aria-pressed={!credit} onClick={() => setCredit(false)}
+            className="px-2 aria-pressed:bg-primary-soft aria-pressed:text-primary">
+            <Landmark size={16} /> Conta corrente
+          </Button>
+          <Button variant={credit ? "secondary" : "ghost"} aria-pressed={credit} onClick={() => setCredit(true)}
+            className="px-2 aria-pressed:bg-primary-soft aria-pressed:text-primary">
+            <CreditCard size={16} /> Crédito {cardReviews ? `(${cardReviews})` : ""}
+          </Button>
+        </div>
+      )}
+      {!active && !cardEntry && error && <p role="alert" className="text-sm text-expense">{error}</p>}
       {notice && <p role="status" className="text-sm text-income">{notice}</p>}
-      {!active && needsReload && reloadPrompt}
-      {!account ? (
+      {!active && !cardEntry && needsReload && reloadPrompt}
+      {credit && data?.card ? (
+        <C6CardPanel feed={data.card} disabled={busy || loading || needsReload}
+          open={entry => { setCardEntryId(entry.id); setError(""); setNotice(""); }} />
+      ) : !account ? (
         <EmptyState title={busy ? "Carregando extrato…" : "Nenhuma sincronização concluída"}
           description="Sincronize para consultar os últimos 30 dias. A primeira consulta não importa o histórico." />
       ) : (
@@ -287,14 +354,18 @@ function BankStatement() {
       {editing && !loading && byId.has(editing) && (
         <TransactionModal open transaction={byId.get(editing)} onClose={() => setEditing(null)} />
       )}
-      {active && needsReload && (
-        <Modal open title="Atualizar revisão" onClose={() => { if (!busy) setActive(null); }}>
+      {(active || cardEntry) && needsReload && (
+        <Modal open title="Atualizar revisão" onClose={() => { if (!busy) { setActive(null); setCardEntryId(null); } }}>
           {reloadPrompt}
           {error && <p role="alert" className="mt-3 text-sm text-expense">{error}</p>}
         </Modal>
       )}
       {active && !loading && !needsReload && <BankReview entry={active} matches={matches.get(active.id) ?? []}
         error={error} busy={busy} save={submit} close={() => { setActive(null); setError(""); }} />}
+      {cardEntry && data?.card && !loading && !needsReload && (
+        <C6CardReview key={cardEntry.id} entry={cardEntry} cardId={data.card.cardId}
+          error={error} busy={busy} save={submit} close={() => { setCardEntryId(null); setError(""); }} />
+      )}
     </div>
   );
 }

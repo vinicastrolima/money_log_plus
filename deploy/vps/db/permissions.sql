@@ -33,8 +33,21 @@ grant execute on function public.consume_financial_assistant_quota(),
   public.save_pluggy_statement(text,text,numeric,timestamptz,timestamptz,jsonb),
   public.review_pluggy_entry(uuid,timestamptz,text,uuid,text,uuid) to authenticated;
 
+-- A migração de cartão é instalada no deploy --c6, após o preparo inicial.
+do $$
+begin
+  if to_regclass('public.pluggy_card_entries') is not null then
+    grant select,insert,update on public.pluggy_card_accounts,public.pluggy_card_entries to authenticated;
+    grant execute on function public.card_due(date,int,int,boolean,int),
+      public.refresh_card_invoices(uuid,boolean),
+      public.save_pluggy_card(text,text,uuid,timestamptz,timestamptz,jsonb),
+      public.review_pluggy_card(text,uuid,timestamptz,text,uuid,uuid,numeric,int) to authenticated;
+  end if;
+end;
+$$;
+
 -- As funções SECURITY DEFINER usam um papel sem login, sem BYPASSRLS e
--- sem membros. As duas funções da Pluggy continuam SECURITY INVOKER.
+-- sem membros. As funções da Pluggy continuam SECURITY INVOKER.
 alter function public.consume_financial_assistant_quota() owner to money_log_internal;
 alter function public.upsert_assistant_memories(jsonb) owner to money_log_internal;
 alter function public.purge_assistant_memory() owner to money_log_internal;

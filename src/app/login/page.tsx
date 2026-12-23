@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, Nfc } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { notificationDestination } from "@/lib/pluggy/notification-link";
 import { Brand } from "@/components/brand";
 import styles from "./login.module.css";
 import { Button } from "@/components/ui/button";
@@ -21,8 +22,7 @@ export default function LoginPage() {
   const [error, setError] = React.useState<string | null>(null);
 
   function destination() {
-    const id = new URLSearchParams(window.location.search).get("pix");
-    return id && /^[a-f0-9-]{36}$/i.test(id) ? "/contas?pix=" + id : "/";
+    return notificationDestination(new URLSearchParams(window.location.search));
   }
 
   async function handleSubmit(e: React.FormEvent) {

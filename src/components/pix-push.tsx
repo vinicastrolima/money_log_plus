@@ -5,7 +5,7 @@ import { BellRing } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const api = "/api/open-finance/push";
-export function PixPush() {
+export function PixPush({ credit = false }: { credit?: boolean }) {
   const [key, setKey] = useState("");
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -60,9 +60,9 @@ export function PixPush() {
     <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-primary/25 bg-primary-soft p-4">
       <BellRing className="text-primary" size={19} aria-hidden />
       <div className="min-w-0 flex-[1_1_12rem]">
-        <p className="text-sm font-semibold">Avisos de Pix {enabled && "· Ativos"}</p>
+        <p className="text-sm font-semibold">Avisos de Pix{credit && " e compras no crédito"} {enabled && "· Ativos"}</p>
         <p role="status" className="mt-1 text-xs leading-5 text-muted">{error ||
-          "Receba novos Pix após a sincronização, mesmo com o app fechado. Toque para revisar."}</p>
+          "Receba avisos após a sincronização, mesmo com o app fechado. Toque para revisar."}</p>
       </div>
       {key && <Button disabled={busy} onClick={toggle} size="sm" variant={enabled?"outline":"primary"}>
         {busy ? "Aguarde…" : enabled ? "Desativar" : "Ativar avisos"}

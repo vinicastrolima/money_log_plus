@@ -1,10 +1,10 @@
 # C6 Bank no Money Log Plus
 
-A integração pessoal usa o [Pluggy Passport](https://www.pluggy.ai/passport) para ler **uma conta corrente C6 em reais, de um único titular**. Em `moneylog.vcldev.com.br`, a configuração padrão usa o Supabase Auth da própria VPS. Você entra com o e-mail e a senha do Money Log. Não há iniciação de pagamentos, envio de Pix ou importação das compras individuais de cartão.
+A integração pessoal usa o [Pluggy Passport](https://www.pluggy.ai/passport) para ler **uma conta corrente e um cartão C6 em reais, de um único titular**. Em `moneylog.vcldev.com.br`, a configuração padrão usa o Supabase Auth da própria VPS. Você entra com o e-mail e a senha do Money Log. O acesso é de leitura. A integração não inicia pagamentos nem envia Pix.
 
 ## Agendar a consulta na VPS
 
-Com o [banco local e o build prontos](vps.md), autorize a conta do C6 no [Pluggy Passport](https://meu.pluggy.ai/). Em **Acesso à API**, selecione a conexão e tenha em mãos o Client ID, Client Secret e `itemId`. No terminal da VPS, execute a ativação com a opção de agendamento.
+Com o [banco local e o build prontos](vps.md), autorize a conta e o cartão do C6 no [Pluggy Passport](https://meu.pluggy.ai/). Em **Acesso à API**, selecione a conexão e tenha em mãos o Client ID, Client Secret e `itemId`. No terminal da VPS, execute a ativação com a opção de agendamento.
 
 ```bash
 sudo bash /home/deploy/apps/money-log-plus/vps/activate.sh --c6
@@ -12,7 +12,7 @@ sudo bash /home/deploy/apps/money-log-plus/vps/activate.sh --c6
 
 O instalador reutiliza a configuração em `/etc/money-log-plus.env`. Se faltar o titular, informe o e-mail exato do login do Money Log. O instalador confere a conta ativa no banco e salva o UUID. Ele pede somente os campos ausentes da Pluggy, com digitação oculta. Pressione Enter em um campo vazio para adiar a configuração sem salvar dados parciais. A publicação do app pode prosseguir mesmo assim. Para corrigir dados já preenchidos ou escolher entre várias contas correntes, use `sudoedit /etc/money-log-plus.env` e repita o comando acima.
 
-O instalador inicia uma consulta e programa as próximas a cada 15 minutos. A frequência de atualização do banco na Pluggy é independente. Ative os avisos de Pix em Contas em cada aparelho. As chaves VAPID e inscrições ficam em /var/lib/money-log-push na VPS. O timer do systemd funciona com o app fechado e recupera uma execução perdida após reiniciar a VPS. **Contas → Sugestões** mostra vínculos possíveis para confirmação. O horário da última consulta bem-sucedida aparece ao lado do saldo. Se o extrato mudar durante a revisão, recarregue as sugestões e confira o lançamento novamente.
+O instalador inicia uma consulta e programa as próximas a cada 15 minutos. A frequência de atualização do banco na Pluggy é independente. Ative os avisos de Pix e compras em **Contas** em cada aparelho. As chaves VAPID e inscrições ficam em /var/lib/money-log-push na VPS. O timer do systemd funciona com o app fechado e recupera uma execução perdida após reiniciar a VPS. **Contas → Sugestões** mostra vínculos possíveis para confirmação. O horário da última consulta bem-sucedida aparece ao lado do saldo. Se o extrato mudar durante a revisão, recarregue as sugestões e confira o lançamento novamente.
 
 O serviço isolado recebe `rest.env` como credencial do systemd e emite um token de 60 segundos para o titular com o papel `authenticated`. O Next.js não recebe a chave de assinatura. A consulta passa por HTTPS local, na mesma rota autenticada do botão Sincronizar. O serviço solicita uma resposta sem extrato e não chama a rota de revisão. O arquivo privado `/etc/money-log-plus/pluggy-schedule.env` identifica o titular do agendamento para o serviço e o app.
 
@@ -44,13 +44,27 @@ PLUGGY_CLIENT_ID=
 PLUGGY_CLIENT_SECRET=
 PLUGGY_ITEM_ID=
 PLUGGY_ACCOUNT_ID=
+PLUGGY_CARD_SYNC=true
+PLUGGY_CARD_ACCOUNT_ID=
+PLUGGY_LOCAL_CARD_ID=
 PLUGGY_AUTO_SYNC=false
 ```
 
 5. Deixe `PLUGGY_ACCOUNT_ID` vazio se houver uma única conta corrente elegível. Se houver mais de uma, informe o campo `id` da [conta corrente](https://docs.pluggy.ai/en/docs/products/accounts) retornada por `GET /accounts?itemId=...` com a API do Passport. Este é um identificador da Pluggy, diferente do número da conta e do `itemId`.
 6. Na VPS, execute `sudo systemctl restart money-log-plus`. Se estiver usando Docker, recrie o contêiner. Entre pelo login habitual e abra **Contas → Sincronizar**. No celular, acesse **Mais → Contas**. Compare saldo, data de atualização e um Pix de cada direção com o app do banco antes de importar.
 
-## Consultar e revisar
+## Consultar o cartão e evitar duplicatas
+
+A ativação com `--c6` instala a [migração de cartões](../supabase/migrations/20261223000200_pluggy_cards.sql), configura `PLUGGY_CARD_SYNC=true` no arquivo de agendamento e mantém o intervalo de 15 minutos. Em outro ambiente aplique essa migração após o esquema base e ative a variável no servidor. Para desativar apenas o cartão na VPS, use `PLUGGY_CARD_SYNC=false` em `/etc/money-log-plus/pluggy-schedule.env` e reinicie o serviço `money-log-plus`. Uma nova ativação com `--c6` volta a habilitar o cartão.
+
+1. Em **Cartões**, mantenha um único cartão chamado C6 Bank ou C6, com fechamento e vencimento corretos. Com mais de um cartão no Passport, defina `PLUGGY_CARD_ACCOUNT_ID` com o identificador da conta de crédito na Pluggy. Para um nome diferente ou vários cartões C6 no app, defina `PLUGGY_LOCAL_CARD_ID` com o UUID do cartão local. A seleção sempre exige o mesmo titular.
+2. Em **Contas → Crédito**, confira o horário da consulta. O app consulta os últimos 30 dias, com compras confirmadas e pendentes. Na primeira consulta as compras de hoje podem entrar automaticamente. As anteriores ficam em **Histórico**. Nas consultas seguintes, o app também aceita novidades atrasadas até três dias antes da última consulta bem-sucedida. Verifique o histórico se um atraso for maior.
+3. Uma compra gera um registro em `card_purchases`. A fatura usa fechamento, vencimento, assinaturas e antecipações do cartão. A compra não gera uma segunda despesa avulsa na conta corrente. A quitação, os estornos, o cashback e as tarifas ficam fora da importação de compras. Uma alteração no valor informado pelo banco é sinalizada para conferência sem sobrescrever o valor local.
+4. O app trata cada plano de parcelas como uma compra. A primeira parcela com dados suficientes cria o plano. Quando a [Pluggy não informa o total no Open Finance](https://docs.pluggy.ai/en/docs/products/transactions), o app identifica o total estimado pelo valor da parcela multiplicado pela quantidade. Confira diferenças de centavos em **Cartões**. As parcelas posteriores podem ser vinculadas, sem gerar outro plano.
+5. Pagamentos de valor compatível com compra manual, parcela ou assinatura, dados incompletos e outras possíveis duplicatas ficam em **A revisar**. Use **Confirmar vínculo** para manter a compra existente ou **Ignorar** para uma assinatura já prevista. Para duas compras de mesmo valor, escolha **É uma nova compra** somente após conferir as sugestões. **Sem categoria** permite ensinar a categoria pelo estabelecimento. Descrições genéricas ficam fora do aprendizado.
+6. A ausência do cartão ou uma falha na consulta de crédito preserva a atualização da conta corrente. No agendador, HTTP 207 indica uma consulta parcial. Confira o aviso em **Contas → Crédito** e as permissões do Passport. As compras permanecem no app mesmo após saírem da janela de consulta.
+
+## Consultar e revisar a conta corrente
 
 A consulta lê o que a Pluggy já recebeu do banco. **Dados de** mostra a atualização informada pela Pluggy quando disponível. **Consulta em** mostra quando o Money Log buscou os dados. Os horários e a janela de 30 dias seguem Brasília. Sem o timer, `PLUGGY_AUTO_SYNC=true` consulta ao abrir Contas se ainda não houve sucesso naquele dia. Com o agendamento configurado, abrir Contas lê apenas a cópia local. Depois de uma consulta bem-sucedida, aguarde um minuto para repetir.
 
@@ -58,7 +72,7 @@ O extrato mostra os últimos 30 dias da consulta, apenas movimentos [efetivados]
 
 Em **Contas → Sem categoria**, toque em **Categorizar** para editar o lançamento. As próximas movimentações do mesmo titular com a mesma direção e descrição bancária usam a categoria do lançamento mais recente já classificado. A comparação ignora maiúsculas e diferenças de espaços. Descrições genéricas como Pix não ensinam uma categoria.
 
-Uma transação manual ainda sem vínculo do mesmo valor e direção dentro de 31 dias deixa o movimento para revisão. Pagamentos de fatura, estornos, investimentos e transferências próprias reconhecidos pelo texto também ficam para revisão. Descrições ambíguas podem exigir correção. Compras individuais no cartão de crédito ainda não são consultadas.
+Uma transação manual ainda sem vínculo do mesmo valor e direção dentro de 31 dias deixa o movimento para revisão. Pagamentos de fatura, estornos, investimentos e transferências próprias reconhecidos pelo texto também ficam para revisão. Descrições ambíguas podem exigir correção.
 
 Na VPS, a ativação com `--c6` atualiza a função do banco com [auto.sql](../deploy/vps/pluggy/auto.sql). Em bancos antigos com o esquema Pluggy já instalado, aplique esse arquivo depois da migração inicial.
 
@@ -81,8 +95,8 @@ Para suspender a integração, revogue o acesso no Passport e retire as credenci
 - `npm test` testa a API pessoal com respostas simuladas, a paginação [por cursor](https://docs.pluggy.ai/en/reference/transaction/transactions-list-by-cursor), o controle de acesso, o período e a revisão.
 - `bash scripts/test-pluggy-db.sh` cria um PostgreSQL local temporário com Auth simulado. Exige ferramentas do servidor PostgreSQL com pgcrypto, executadas por usuário comum. Verifica RLS entre usuários, repetição de consultas, revisão e rollback sem acessar o Supabase remoto.
 
-## Avisos de Pix
+## Avisos de Pix e compras no crédito
 
-No iPhone, instale o Money Log Plus na Tela de Início e abra pelo ícone. Em **Contas → Avisos de Pix**, ative em cada dispositivo pessoal. Ao ativar, o extrato atual vira referência. Os próximos Pix efetivados e ainda sem decisão geram avisos genéricos. Desative antes de compartilhar o aparelho. A entrega depende da conexão, das permissões e da atualização do banco na Pluggy.
+No iPhone, instale o Money Log Plus na Tela de Início e abra pelo ícone. Abra o app após a atualização para carregar o novo service worker. Em **Contas**, toque em **Ativar avisos** em cada dispositivo pessoal. Quem já ativou os avisos de Pix usa a mesma inscrição. O app evita enviar o histórico ao ativar os avisos. Novas compras e Pix geram avisos genéricos, sem valores ou estabelecimentos. Toque no aviso para abrir a compra ou o Pix, inclusive após fazer login. Desative antes de compartilhar o aparelho. A entrega depende da conexão, das permissões e da atualização do banco na Pluggy.
 
-Se a aplicação estiver disponível no Dashboard da Pluggy, gere o segredo de assinatura em Webhooks, coloque-o em `PLUGGY_WEBHOOK_SECRET` com `sudoedit /etc/money-log-plus.env` e reinicie `money-log-plus`. Cadastre `https://moneylog.vcldev.com.br/api/open-finance/webhook` para `transactions/created` e `item/updated`. Sem segredo, a rota fica desativada e a consulta periódica continua. Consulte [a documentação](https://docs.pluggy.ai/en/docs/developer-tools/webhooks-ref). O diagnóstico `sudo node vps/pluggy/check.mjs` verifica leitura pela API e disponibilidade de cartão. A permissão para gerenciar pelo Dashboard é separada.
+Se a aplicação estiver disponível no Dashboard da Pluggy, gere o segredo de assinatura em Webhooks, coloque-o em `PLUGGY_WEBHOOK_SECRET` com `sudoedit /etc/money-log-plus.env` e reinicie `money-log-plus`. Cadastre `https://moneylog.vcldev.com.br/api/open-finance/webhook` para `transactions/created`, `transactions/updated` e `item/updated`. Sem segredo, a rota fica desativada e a consulta periódica continua. Consulte [a documentação](https://docs.pluggy.ai/en/docs/developer-tools/webhooks-ref). O diagnóstico `sudo node vps/pluggy/check.mjs` verifica leitura pela API e disponibilidade de cartão. A permissão para gerenciar pelo Dashboard é separada.

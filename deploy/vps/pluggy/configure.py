@@ -104,7 +104,7 @@ def configure():
         lines = [line for line in raw.splitlines() if line.partition("=")[0].strip() not in added]
         lines.extend(f"{key}={value}" for key, value in added.items())
         replace(ENV, "\n".join(lines) + "\n")
-    replace(SCHEDULE, f"PLUGGY_SCHEDULED_FOR={owner}\n")
+    replace(SCHEDULE, f"PLUGGY_SCHEDULED_FOR={owner}\nPLUGGY_CARD_SYNC=true\n")
     print("Titular confirmado e configuração da Pluggy preenchida.")
 
 

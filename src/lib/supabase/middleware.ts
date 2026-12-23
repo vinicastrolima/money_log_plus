@@ -1,5 +1,6 @@
 import { apiGate } from "@/lib/api/gate";
 import { NO_STORE_HEADERS } from "@/lib/api/http";
+import { notificationDestination } from "@/lib/pluggy/notification-link";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -53,9 +54,8 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (user && isAuthRoute) {
-    const url = request.nextUrl.clone();
-    url.pathname = request.nextUrl.searchParams.has("pix") ? "/contas" : "/";
-    return NextResponse.redirect(url);
+    const target = notificationDestination(request.nextUrl.searchParams);
+    return NextResponse.redirect(new URL(target, request.url));
   }
 
   return supabaseResponse;
