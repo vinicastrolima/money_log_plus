@@ -12,8 +12,12 @@ site=/etc/nginx/sites-available/$host
 enabled=/etc/nginx/sites-enabled/$host
 webroot=/var/www/money-log-plus-acme
 cd "$base"
-exec 9>/run/lock/money-log-plus-deploy.lock
-flock -n 9
+exec 9>>/run/lock/money-log-plus-deploy.lock
+if ! flock -n 9; then
+  echo 'Outra ativação do Money Log Plus está em andamento. Confira o terminal anterior.' >&2
+  echo 'Se a conexão caiu durante o preenchimento do C6, aguarde até 10 minutos antes de tentar novamente.' >&2
+  exit 1
+fi
 test -s release-local/.next/BUILD_ID
 test -s release-local/node_modules/next/dist/bin/next
 env_file=/etc/money-log-plus.env
@@ -112,9 +116,13 @@ if [[ $schedule == true ]]; then
   systemctl enable --now money-log-pluggy.timer
   systemctl is-active --quiet money-log-pluggy.timer
   systemctl list-timers --no-pager money-log-pluggy.timer
+  started=$(date +%s)
   if systemctl start money-log-pluggy.service; then
     echo 'Consulta do C6 confirmada. Abra Contas → Sugestões para revisar.'
   else
+    journalctl -u money-log-pluggy.service --since="@$started" --no-pager -o cat |
+      grep -E '^Consulta do C6 não confirmada \(HTTP [0-9]{3}\)|^Não foi possível confirmar a consulta pelo HTTPS local\.' |
+      tail -n 1 >&2 || true
     echo 'Agendamento ativo, mas a consulta falhou. Confira Contas → Sincronizar e a autorização no Passport.' >&2
     exit 1
   fi

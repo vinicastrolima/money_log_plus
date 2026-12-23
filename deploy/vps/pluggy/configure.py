@@ -3,6 +3,7 @@ from getpass import getpass, GetPassWarning
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -18,6 +19,26 @@ LABELS = {
     "PLUGGY_CLIENT_SECRET": "Client Secret",
     "PLUGGY_ITEM_ID": "itemId da conexão do C6",
 }
+
+
+def prompt(label, hidden=False):
+    # Uma conexão SSH perdida pode deixar o terminal aberto e impedir outra ativação.
+    def expired(*_):
+        raise TimeoutError
+
+    previous = signal.signal(signal.SIGALRM, expired)
+    signal.alarm(600)
+    try:
+        read = getpass if hidden else input
+        value = read(label).strip()
+    except TimeoutError:
+        sys.exit("Tempo de preenchimento esgotado. Execute novamente com --c6.")
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
+    if not value:
+        sys.exit(2)
+    return value
 
 
 def replace(path, content):
@@ -36,9 +57,7 @@ def lookup_owner(owner):
         value = str(UUID(owner))
         condition = "id = :'login'::uuid"
     else:
-        value = input("E-mail de login do titular no Money Log Plus (Enter para adiar): ").strip()
-        if not value:
-            sys.exit(2)
+        value = prompt("E-mail de login do titular no Money Log Plus (Enter para adiar): ")
         condition = "lower(email) = lower(:'login')"
     query = f"""\\getenv login ML_LOGIN
 select id from auth.users where {condition}
@@ -71,14 +90,13 @@ def configure():
         print("Faltam " + ", ".join(missing) + ".")
         print("Use o acesso à API do Pluggy Passport. Nunca informe a senha do banco.")
         if not (sys.stdin.isatty() and sys.stderr.isatty()):
-            sys.exit(2)
+            sys.exit("Use um terminal interativo com ssh -t para configurar o C6.")
+        print("Você tem 10 minutos por campo. Os dados só serão salvos no final. Enter em branco adia o C6.")
     owner = lookup_owner(configured.get(OWNER))
     added = {OWNER: owner} if OWNER in missing else {}
     for key, label in LABELS.items():
         if key in missing:
-            value = getpass(f"{label} (oculto, Enter para adiar): ").strip()
-            if not value:
-                sys.exit(2)
+            value = prompt(f"{label} (oculto, Enter para adiar): ", hidden=True)
             if not re.fullmatch(r"[A-Za-z0-9._~+/=-]{1,512}", value):
                 sys.exit(f"Formato não reconhecido. Confira {key} em {ENV}.")
             added[key] = value
@@ -95,6 +113,6 @@ if __name__ == "__main__":
     try:
         configure()
     except (EOFError, KeyboardInterrupt, GetPassWarning):
-        sys.exit(2)
+        sys.exit("Preenchimento interrompido. Execute novamente com --c6.")
     except (ValueError, OSError, subprocess.SubprocessError):
         sys.exit("Confira o UUID do titular, o banco local e os arquivos de configuração.")
