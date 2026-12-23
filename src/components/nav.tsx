@@ -97,7 +97,7 @@ export function Nav({ userId, userEmail, showBank }: NavProps) {
 
   return (
     <>
-      <aside className="sticky top-0 z-30 grid shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-b border-border bg-sidebar/95 px-(--page-x) pt-[calc(var(--safe-top)+var(--bar-y))] pb-(--bar-y) backdrop-blur-xl max-md:short-screen:relative md:flex md:h-dvh md:w-[4.75rem] md:flex-col md:items-stretch md:gap-0 md:border-r md:border-b-0 md:px-0 md:pt-(--safe-top) md:pb-(--safe-bottom) md:short-screen:overflow-y-auto lg:w-[15rem] xl:w-[16rem]">
+      <aside className="sticky top-0 z-30 grid shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-b border-border bg-background px-(--page-x) pt-[calc(var(--safe-top)+var(--bar-y))] pb-(--bar-y) max-md:short-screen:relative md:flex md:h-dvh md:w-[4.75rem] md:flex-col md:items-stretch md:gap-0 md:border-r md:border-b-0 md:bg-sidebar md:px-0 md:pt-(--safe-top) md:pb-(--safe-bottom) md:short-screen:overflow-y-auto lg:w-[15rem] xl:w-[16rem]">
         <div className="contents md:flex md:shrink-0 md:flex-col md:items-center md:justify-between md:gap-3 md:px-3 md:pt-6 md:pb-3 md:short-screen:py-2 lg:flex-row lg:px-5 lg:pt-7 lg:pb-6">
           <Link
             href="/"
