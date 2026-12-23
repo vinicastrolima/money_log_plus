@@ -5,7 +5,7 @@ export function Card({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("card p-5", className)} {...props} />;
+  return <div className={cn("card min-w-0 p-(--panel-pad)", className)} {...props} />;
 }
 
 export function CardTitle({
@@ -26,7 +26,7 @@ export function CardValue({
 }: React.HTMLAttributes<HTMLParagraphElement>) {
   return (
     <p
-      className={cn("mt-1.5 text-2xl font-semibold tracking-[-0.025em]", className)}
+      className={cn("mt-1.5 text-[clamp(1.25rem,5.6vw,1.5rem)] font-semibold tracking-[-0.025em] [overflow-wrap:anywhere]", className)}
       {...props}
     />
   );

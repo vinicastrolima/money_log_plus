@@ -6,7 +6,7 @@
   justify-content: space-between;
   isolation: isolate;
   overflow: hidden;
-  padding: clamp(2rem, 4.2vw, 5rem);
+  padding: clamp(1.5rem, min(4.2vw, 6svh), 5rem);
   background:
     radial-gradient(
       95% 68% at 100% 17%,
@@ -43,9 +43,9 @@
 }
 .illustration {
   position: relative;
-  margin-block: 4rem;
+  margin-block: clamp(1.5rem, 5.5svh, 4rem);
   align-self: center;
-  width: min(80%, 25rem);
+  width: min(80%, 42svh, 25rem);
   aspect-ratio: 1.45;
 }
 .frontCard,

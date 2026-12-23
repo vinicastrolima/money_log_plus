@@ -13,7 +13,6 @@ import { cardClosingDay, creditCardGradient } from "@/lib/cards";
 import type { CreditCard } from "@/lib/types";
 import { cn, formatCurrency, formatDateBR } from "@/lib/utils";
 
-const CARD_RATIO = 1.586;
 const CARD_PEEK = 18;
 const MAX_VISIBLE_CARDS = 3;
 
@@ -45,7 +44,9 @@ export function WalletCardVisual({
 }: WalletCardVisualProps) {
   const [start, end] = creditCardGradient(data.card, data.gradientIndex);
   const sharedClassName = cn(
-    "relative block aspect-[1.586/1] w-full overflow-hidden rounded-[22px] text-left text-white",
+    "@container relative grid w-full min-w-0 grid-cols-1 overflow-hidden rounded-[22px] text-left text-white",
+    // O cartão mantém a proporção física e pode crescer se os valores ocuparem mais linhas.
+    "before:col-start-1 before:row-start-1 before:aspect-[1.586/1] before:w-full",
     "border border-white/15 shadow-[0_18px_50px_-24px_rgba(2,6,23,0.85)] transition duration-300",
     onClick &&
       "cursor-pointer touch-manipulation hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-inset active:translate-y-0 active:scale-[0.99]",
@@ -60,13 +61,13 @@ export function WalletCardVisual({
       <span className="absolute -bottom-20 -left-10 h-48 w-48 rounded-full bg-black/10" />
       <span className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/25 to-transparent" />
 
-      <span className="relative flex h-full flex-col justify-between p-5 sm:p-6">
+      <span className="relative col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-3 p-[clamp(.875rem,5.5cqi,1.5rem)]">
         <span className="flex items-start justify-between gap-4">
           <span className="min-w-0">
             <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-white/75">
               Money Log
             </span>
-            <span className="mt-1 block truncate text-xl font-semibold leading-tight sm:text-2xl">
+            <span className="mt-1 block truncate text-xl font-semibold leading-tight @min-[22rem]:text-2xl">
               {data.card.name}
             </span>
           </span>
@@ -80,7 +81,7 @@ export function WalletCardVisual({
             <span className="block text-[11px] font-medium text-white/75">
               Próxima fatura
             </span>
-            <span className="mt-0.5 block truncate text-[1.65rem] font-semibold leading-none tracking-tight tabular-nums sm:text-[1.85rem]">
+            <span className="mt-0.5 block text-[clamp(1.25rem,7.8cqi,1.85rem)] font-semibold leading-none tracking-tight tabular-nums [overflow-wrap:anywhere]">
               {formatCurrency(data.nextPaymentTotal)}
             </span>
             {data.nextPaymentPrepaid != null && data.nextPaymentPrepaid > 0.005 ? (
@@ -88,7 +89,7 @@ export function WalletCardVisual({
                 Antecipado {formatCurrency(data.nextPaymentPrepaid)}
               </span>
             ) : null}
-            <span className="mt-2 block text-[11px] font-medium text-white/70 sm:text-xs">
+            <span className="mt-2 block text-[11px] font-medium text-white/70 @min-[22rem]:text-xs">
               Em aberto {formatCurrency(data.openTotal)}
               {data.nextPaymentDate ? (
                 <>
@@ -106,7 +107,7 @@ export function WalletCardVisual({
           </span>
           <CreditCardIcon
             aria-hidden="true"
-            className="mb-0.5 shrink-0 text-white/75"
+            className="mb-0.5 shrink-0 text-white/75 @max-[19rem]:hidden"
             size={25}
             strokeWidth={1.5}
           />
@@ -174,7 +175,6 @@ export function WalletDeck({
 
   if (!frontCard) return null;
 
-  const behindCount = visibleCards.length - 1;
   const hiddenCount = Math.max(0, cards.length - visibleCards.length);
   const allOpenTotal = cards.reduce((sum, item) => sum + item.openTotal, 0);
   const allNextPaymentTotal = cards.reduce(
@@ -201,25 +201,17 @@ export function WalletDeck({
         <div className="pointer-events-none absolute -right-32 -top-40 -z-10 h-96 w-96 rounded-full bg-primary/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-48 left-1/4 -z-10 h-96 w-96 rounded-full bg-violet-500/10 blur-3xl" />
 
-        <div className="grid items-center gap-6 lg:grid-cols-[minmax(320px,440px)_minmax(0,1fr)] lg:gap-10 xl:gap-14">
-          <div className="min-w-0">
-            <div
-              className="relative mx-auto w-full max-w-[420px]"
-              style={{ paddingTop: behindCount * CARD_PEEK }}
-            >
-              <div
-                aria-hidden="true"
-                className="w-full"
-                style={{ aspectRatio: String(CARD_RATIO) }}
-              />
+        <div className="@container grid items-center gap-6 lg:grid-cols-2 xl:gap-12">
+          <div className="grid min-w-0 items-center gap-4 max-lg:short-screen:@min-[29rem]:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="relative mx-auto grid w-full min-w-0 max-w-[clamp(17rem,52svh,26.25rem)] grid-cols-1">
               {visibleCards.map((item, index) => {
                 const isFront = index === visibleCards.length - 1;
                 return (
                   <div
                     key={item.card.id}
-                    className="absolute inset-x-0 transition-[top,transform,opacity] duration-300 ease-out"
+                    className="relative col-start-1 row-start-1 grid min-w-0 transition-[margin-top,transform,opacity] duration-300 ease-out"
                     style={{
-                      top: index * CARD_PEEK,
+                      marginTop: index * CARD_PEEK,
                       zIndex: index + 1,
                       opacity: isFront ? 1 : 0.82 + index * 0.06,
                       transform: isFront ? "scale(1)" : `scale(${0.97 + index * 0.01})`,
@@ -245,20 +237,20 @@ export function WalletDeck({
               )}
             </div>
 
-            <div className="mt-5 flex gap-2 lg:hidden">
+            <div className="flex gap-2 short-screen:@min-[29rem]:flex-col lg:hidden">
               <Button
                 variant="outline"
-                className="h-11 flex-1 border-white/20 bg-white/10 text-white hover:bg-white/15 hover:text-white"
+                className="min-h-11 flex-1 border-white/20 bg-white/10 px-2 text-white hover:bg-white/15 hover:text-white"
                 onClick={() => onManageCard(frontCard.card.id)}
               >
-                <Settings2 size={16} />
+                <Settings2 size={16} className="@max-[17rem]:hidden" />
                 Gerenciar
               </Button>
               <Button
-                className="h-11 flex-1 bg-white text-slate-950 hover:bg-white/90"
+                className="min-h-11 flex-1 bg-white px-2 text-slate-950 hover:bg-white/90"
                 onClick={() => onNewPurchase(frontCard.card.id)}
               >
-                <ShoppingBag size={16} />
+                <ShoppingBag size={16} className="@max-[17rem]:hidden" />
                 Nova compra
               </Button>
             </div>
@@ -272,7 +264,7 @@ export function WalletDeck({
               {frontCard.card.name}
             </h2>
             <p className="mt-6 text-sm text-slate-400">Próxima fatura em aberto</p>
-            <p className="mt-1 text-4xl font-semibold tracking-[-0.04em] tabular-nums xl:text-5xl">
+            <p className="mt-1 text-3xl font-semibold tracking-[-0.04em] tabular-nums [overflow-wrap:anywhere] xl:text-5xl">
               {formatCurrency(frontCard.nextPaymentTotal)}
             </p>
             <p className="mt-2 text-sm text-slate-400">
@@ -323,14 +315,14 @@ export function WalletDeck({
             <div className="mt-5 flex gap-3">
               <Button
                 variant="outline"
-                className="h-11 flex-1 border-white/20 bg-white/10 text-white hover:bg-white/15 hover:text-white"
+                className="h-11 flex-1 border-white/20 bg-white/10 px-2 text-white hover:bg-white/15 hover:text-white"
                 onClick={() => onManageCard(frontCard.card.id)}
               >
                 <Settings2 size={16} />
                 Gerenciar
               </Button>
               <Button
-                className="h-11 flex-1 bg-white text-slate-950 hover:bg-white/90"
+                className="h-11 flex-1 bg-white px-2 text-slate-950 hover:bg-white/90"
                 onClick={() => onNewPurchase(frontCard.card.id)}
               >
                 <ShoppingBag size={16} />

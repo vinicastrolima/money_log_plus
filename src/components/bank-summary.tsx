@@ -29,8 +29,8 @@ export function BankSummary() {
   }, []);
 
   return (
-    <Link href="/contas" className="card flex items-center gap-3 p-4 hover:border-primary sm:px-5">
-      <span className="rounded-xl bg-primary-soft p-2.5 text-primary"><Landmark size={20} /></span>
+    <Link href="/contas" className="card grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 p-(--panel-pad) hover:border-primary sm:flex">
+      <span className="row-span-2 rounded-xl bg-primary-soft p-2.5 text-primary"><Landmark size={20} /></span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">C6 Bank · Conta corrente</p>
         <p className="text-xs text-muted">
@@ -39,8 +39,8 @@ export function BankSummary() {
             : account === null ? "Sincronize seu extrato" : "Consultando saldo…"}
         </p>
       </div>
-      {account && <strong className="max-w-[47%] break-words tabular-nums">{formatCurrency(account.balance, hidden)}</strong>}
-      <ChevronRight size={18} className="shrink-0 text-muted" />
+      {account && <strong className="col-start-2 tabular-nums [overflow-wrap:anywhere] sm:max-w-[47%] sm:text-right">{formatCurrency(account.balance, hidden)}</strong>}
+      <ChevronRight size={18} className="col-start-3 row-span-2 row-start-1 shrink-0 text-muted" />
     </Link>
   );
 }

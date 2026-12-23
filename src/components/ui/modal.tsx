@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +32,42 @@ function unlockBodyScroll() {
   if (scrollLockCount === 0) {
     document.body.style.overflow = previousBodyOverflow;
   }
+}
+
+// O teclado pode reduzir apenas a área visível, sem mudar o tamanho do layout.
+// Use o mesmo retângulo para os formulários e a conversa com o assistente.
+export function DialogViewport({
+  className,
+  ...props
+}: React.ComponentPropsWithoutRef<"div">) {
+  const ref = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    const overlay = ref.current;
+    if (!overlay) return;
+    lockBodyScroll();
+    const viewport = window.visualViewport;
+    function fit() {
+      if (!viewport || !overlay) return;
+      // Durante o zoom, deixe o navegador ampliar e percorrer o conteúdo.
+      overlay.style.top = viewport.scale === 1 ? `${viewport.offsetTop}px` : "";
+      overlay.style.height = viewport.scale === 1 ? `${viewport.height}px` : "";
+    }
+    fit();
+    viewport?.addEventListener("resize", fit);
+    viewport?.addEventListener("scroll", fit);
+    return () => {
+      viewport?.removeEventListener("resize", fit);
+      viewport?.removeEventListener("scroll", fit);
+      unlockBodyScroll();
+    };
+  }, []);
+
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div ref={ref} className={cn("dialog-viewport", className)} {...props} />,
+    document.body
+  );
 }
 
 interface ModalProps {
@@ -70,8 +107,6 @@ export function Modal({
     if (dialogRef.current) {
       modalDialogs.set(modalId, dialogRef.current);
     }
-    lockBodyScroll();
-
     const onKey = (event: KeyboardEvent) => {
       const isTopModal = modalStack[modalStack.length - 1] === modalId;
       if (!isTopModal) return;
@@ -122,8 +157,6 @@ export function Modal({
       document.removeEventListener("keydown", onKey);
       modalStack = modalStack.filter((id) => id !== modalId);
       modalDialogs.delete(modalId);
-      unlockBodyScroll();
-
       const previousFocus = previousFocusRef.current;
       window.requestAnimationFrame(() => {
         const topModalId = modalStack[modalStack.length - 1];
@@ -168,10 +201,10 @@ export function Modal({
   if (!open) return null;
 
   return (
-    <div
+    <DialogViewport
       data-modal-overlay
       className={cn(
-        "fixed inset-0 z-[60] flex items-end justify-center overflow-hidden bg-[var(--overlay)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] backdrop-blur-[2px] sm:items-center sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pt-[max(1.5rem,env(safe-area-inset-top))]",
+        "z-[60] items-end justify-center bg-[var(--overlay)] backdrop-blur-[2px] sm:items-center",
         inactive && "pointer-events-none"
       )}
       onMouseDown={(event) => {
@@ -195,21 +228,21 @@ export function Modal({
         tabIndex={-1}
         data-modal-scroll-region
         className={cn(
-          "card max-h-[min(94dvh,100%)] w-full min-w-0 max-w-lg touch-pan-y overflow-x-hidden overflow-y-auto overscroll-x-none overscroll-y-contain rounded-b-none rounded-t-3xl shadow-[var(--shadow-float)] outline-none sm:max-h-[min(90dvh,100%)] sm:rounded-2xl",
+          "card max-h-full w-full min-w-0 max-w-lg overflow-x-hidden overflow-y-auto overscroll-contain rounded-b-none rounded-t-3xl shadow-[var(--shadow-float)] outline-none sm:rounded-2xl",
           className
         )}
       >
         <div
           className={cn(
-            "w-full min-w-0 px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]",
+            "w-full min-w-0 px-(--page-x) pt-(--panel-pad) pb-[max(var(--panel-pad),var(--safe-bottom))] sm:px-6 sm:pb-(--panel-pad)",
             contentClassName
           )}
         >
-          <div className="mb-5 flex min-w-0 items-center justify-between gap-3">
+          <div className="mb-(--form-gap) flex min-w-0 items-center justify-between gap-3">
             {title ? (
               <h2
                 id={titleId}
-                className="min-w-0 truncate text-lg font-semibold tracking-[-0.015em]"
+                className="min-w-0 text-lg leading-tight font-semibold tracking-[-0.015em] [overflow-wrap:anywhere]"
               >
                 {title}
               </h2>
@@ -228,6 +261,6 @@ export function Modal({
           {children}
         </div>
       </div>
-    </div>
+    </DialogViewport>
   );
 }

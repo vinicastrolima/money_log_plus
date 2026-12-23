@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import {
   AlarmClock, Bell, BellRing, CalendarDays, Check, CheckCheck,
@@ -201,7 +200,7 @@ function Center({ userId }: { userId: string }) {
           </span>
         )}
       </Button>
-      {open && today && createPortal(
+      {open && today && (
         <>
           <Modal
             open title="Notificações" className="max-w-xl"
@@ -318,7 +317,7 @@ function Center({ userId }: { userId: string }) {
           <TransactionModal
             open={!!selected} transaction={selected} onClose={() => setEditing(null)}
           />
-        </>, document.body
+        </>
       )}
     </>
   );

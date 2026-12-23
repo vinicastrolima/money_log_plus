@@ -230,7 +230,7 @@ function TransactionModalContent({
           </div>
         </div>
       ) : (
-      <form onSubmit={handleSubmit} className="w-full min-w-0 max-w-full space-y-4">
+      <form onSubmit={handleSubmit} className="w-full min-w-0 max-w-full space-y-(--form-gap)">
         <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
@@ -267,7 +267,7 @@ function TransactionModalContent({
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-[minmax(0,1fr)_minmax(11rem,1fr)]">
           <div className="min-w-0">
             <Label htmlFor="tx-amount">Valor (R$)</Label>
             <Input
@@ -361,7 +361,7 @@ function TransactionModalContent({
 
         {error && <p className="text-sm text-expense">{error}</p>}
 
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-card/95 py-3 shadow-[0_-10px_24px_-20px_rgba(15,23,42,0.45)] backdrop-blur-sm">
+        <div className="transaction-actions z-10 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-card/95 py-2 shadow-[0_-10px_24px_-20px_rgba(15,23,42,0.45)] backdrop-blur-sm max-[370px]:[&_button]:px-2.5">
           {transaction ? (
             <Button
               type="button"

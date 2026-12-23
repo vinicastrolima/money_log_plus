@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { createPortal } from "react-dom";
+import { DialogViewport } from "@/components/ui/modal";
 import {
   Bot,
   LoaderCircle,
@@ -353,7 +353,7 @@ export function FinancialAssistant() {
             setLoadingConversation(!conversationLoadedRef.current && Boolean(readStoredConversationId()));
             setOpen(true);
           }}
-          className="absolute top-[max(.75rem,env(safe-area-inset-top))] right-[6.9rem] flex size-10 items-center justify-center gap-2 rounded-xl bg-primary-soft text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-2 focus-visible:outline-ring md:static md:mx-auto md:mb-4 md:size-11 lg:mx-4 lg:w-auto"
+          className="col-start-2 row-start-1 flex size-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary-soft text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-2 focus-visible:outline-ring md:mx-auto md:mb-4 md:size-11 lg:mx-4 lg:w-auto"
           aria-label="Abrir assistente financeiro"
           aria-haspopup="dialog"
           aria-expanded={open}
@@ -363,9 +363,9 @@ export function FinancialAssistant() {
           <span className="hidden lg:inline">Pergunte à IA</span>
         </button>
 
-      {open && createPortal(
-        <div
-          className="fixed inset-0 z-[55] flex items-end justify-center bg-[var(--overlay)] md:items-end md:justify-end md:bg-transparent md:p-6"
+      {open && (
+        <DialogViewport
+          className="z-[55] items-end justify-center bg-[var(--overlay)] sm:items-center md:items-end md:justify-end md:bg-transparent"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) closePanel();
           }}
@@ -376,9 +376,9 @@ export function FinancialAssistant() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="financial-assistant-title"
-            className="flex h-[min(88dvh,46rem)] w-full min-w-0 flex-col overflow-hidden rounded-t-3xl border border-border bg-card shadow-[var(--shadow-float)] outline-none md:h-[min(42rem,calc(100dvh-3rem))] md:w-[25rem] md:rounded-3xl"
+            className="flex h-full max-h-[46rem] w-full min-w-0 flex-col overflow-hidden rounded-t-3xl border border-border bg-card shadow-[var(--shadow-float)] outline-none installed:max-sm:max-h-full sm:max-w-lg sm:rounded-3xl md:max-h-[42rem] md:w-[25rem]"
           >
-            <header className="flex shrink-0 items-center gap-3 border-b border-border bg-primary-soft px-4 py-3.5">
+            <header className="flex shrink-0 items-center gap-2 border-b border-border bg-primary-soft px-(--panel-pad) py-[clamp(.375rem,2cqh,.875rem)] sm:gap-3">
               <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
                 <Bot size={21} />
                 <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-primary-soft bg-income" />
@@ -390,7 +390,7 @@ export function FinancialAssistant() {
                 >
                   Assistente financeiro
                 </h2>
-                <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted">
+                <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted max-[359px]:sr-only">
                   <ShieldCheck size={12} /> Memória e dados só seus
                 </p>
               </div>
@@ -439,7 +439,7 @@ export function FinancialAssistant() {
                   >
                     <div
                       className={cn(
-                        "max-w-[88%] rounded-2xl px-3.5 py-3 text-sm shadow-sm",
+                        "max-w-[88%] rounded-2xl px-3.5 py-3 text-sm shadow-sm [overflow-wrap:anywhere]",
                         message.role === "user"
                           ? "rounded-br-md bg-primary text-primary-foreground"
                           : message.error
@@ -500,7 +500,7 @@ export function FinancialAssistant() {
             </div>
 
             <form
-              className="shrink-0 border-t border-border bg-card px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3"
+              className="shrink-0 border-t border-border bg-card px-3 pt-3 pb-[max(.75rem,var(--safe-bottom))] sm:pb-3"
               onSubmit={(event) => {
                 event.preventDefault();
                 void sendQuestion(input);
@@ -522,7 +522,7 @@ export function FinancialAssistant() {
                   disabled={sending || loadingConversation}
                   placeholder="Pergunte sobre seus gastos…"
                   aria-label="Pergunta para o assistente financeiro"
-                  className="max-h-28 min-h-10 flex-1 resize-none bg-transparent py-2 text-sm text-foreground outline-none placeholder:text-muted disabled:opacity-60"
+                  className="max-h-28 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2 text-base text-foreground outline-none placeholder:text-muted disabled:opacity-60 md:text-sm"
                 />
                 <button
                   type="submit"
@@ -546,7 +546,7 @@ export function FinancialAssistant() {
               </p>
             </form>
           </section>
-        </div>, document.body
+        </DialogViewport>
       )}
     </>
   );

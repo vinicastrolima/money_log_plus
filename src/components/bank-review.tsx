@@ -30,11 +30,11 @@ export function BankReview({ entry, matches, busy, error, close, save }: Props) 
 
   return (
     <Modal open onClose={() => { if (!busy) close(); }} title="Revisar movimentação">
-      <div className="space-y-4">
-        <div className="rounded-xl bg-surface p-4">
+      <div className="space-y-4 short-screen:space-y-3">
+        <div className="rounded-xl bg-surface p-(--panel-pad)">
           <p className="text-xs text-muted">{formatDateBR(entry.date)} · {entry.is_pix ? "Pix" : "C6 Bank"}</p>
           <p className="my-1 break-words font-medium">{entry.description}</p>
-          <strong className={income ? "text-income" : "text-expense"}>
+          <strong className={`tabular-nums [overflow-wrap:anywhere] ${income ? "text-income" : "text-expense"}`}>
             {income ? "+" : "−"}{formatCurrency(entry.amount, hidden)}
           </strong>
         </div>
@@ -60,8 +60,8 @@ export function BankReview({ entry, matches, busy, error, close, save }: Props) 
               </div>
             )}
             {target === "new" && (
-              <div className="space-y-3">
-                <div>
+              <div className="grid gap-3 min-[390px]:grid-cols-2">
+                <div className={income ? "col-span-full" : "min-w-0"}>
                   <Label htmlFor="category">Categoria</Label>
                   <Select id="category" value={category} onChange={e => setCategory(e.target.value)}>
                     <option value="">Sem categoria</option>
@@ -70,7 +70,7 @@ export function BankReview({ entry, matches, busy, error, close, save }: Props) 
                   </Select>
                 </div>
                 {!income && (
-                  <div>
+                  <div className="min-w-0">
                     <Label htmlFor="budget">Tipo de saída</Label>
                     <Select id="budget" value={type} onChange={e => setType(e.target.value as TxType)}>
                       <option value="prevista">Prevista</option>
@@ -84,7 +84,7 @@ export function BankReview({ entry, matches, busy, error, close, save }: Props) 
           </>
         )}
         {error && <p role="alert" className="text-sm text-expense">{error}</p>}
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 max-sm:[&>button]:grow">
           {restored ? (
             <Button disabled={busy} onClick={() => save({ action: "restore" })}>Voltar à revisão</Button>
           ) : (

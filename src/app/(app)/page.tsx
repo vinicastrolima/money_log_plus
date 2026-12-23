@@ -72,12 +72,13 @@ export default function DashboardPage() {
   const isTodayMonth = year === now.getFullYear() && month0 === now.getMonth();
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div className="@container/dashboard space-y-(--page-gap)">
       <PageHeader
         title="Visão geral"
         actions={
           <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:flex-nowrap">
             <MonthSwitcher
+              className="max-sm:flex-1"
               year={year}
               month0={month0}
               onChange={(y, m) => {
@@ -86,7 +87,8 @@ export default function DashboardPage() {
               }}
             />
             <Button
-              className="flex-1 sm:flex-none"
+              className="max-sm:basis-1/4 max-[359px]:px-2.5"
+              aria-label="Nova transação"
               onClick={() => {
                 setEditing(null);
                 setModalOpen(true);
@@ -120,15 +122,15 @@ export default function DashboardPage() {
             days={budget.daysInMonth}
             hidden={hideValues}
           />
-          <div className="grid min-w-0 items-start gap-5 min-[1150px]:grid-cols-[minmax(0,1.9fr)_minmax(19rem,1fr)]">
-            <Card className="min-w-0 overflow-hidden p-0">
-              <div className="flex items-center justify-between gap-1 border-b border-border px-4 py-5 sm:px-6">
+          <div className="grid min-w-0 items-start gap-(--page-gap) @min-[52rem]/dashboard:grid-cols-[minmax(0,1.9fr)_minmax(19rem,1fr)]">
+            <Card className="overflow-hidden p-0">
+              <div className="flex flex-wrap items-center justify-between gap-x-1 border-b border-border px-(--panel-pad) py-2 sm:px-6 sm:py-3">
                 <h2 className="font-semibold tracking-tight sm:text-lg">
                   Últimas transações
                 </h2>
                 <Link
                   href={"/lista?mes=" + period}
-                  className="inline-flex items-center gap-1 rounded-md text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary sm:text-sm"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-md text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary sm:text-sm"
                 >
                   Ver todas <ArrowRight size={15} />
                 </Link>
@@ -165,10 +167,10 @@ export default function DashboardPage() {
                             setEditing(t);
                             setModalOpen(true);
                           }}
-                          className="grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 sm:flex sm:px-6 sm:py-3.5"
+                          className="grid w-full grid-cols-[auto_minmax(0,1fr)_fit-content(48%)] items-center gap-2.5 px-(--panel-pad) py-3 text-left transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 sm:flex sm:gap-3 sm:px-6 sm:py-3.5"
                         >
                           <div
-                            className="grid size-10 shrink-0 place-items-center rounded-[.85rem] bg-surface-muted text-muted"
+                            className="grid size-10 shrink-0 place-items-center rounded-[.85rem] bg-surface-muted text-muted max-[359px]:size-9"
                             style={
                               cat
                                 ? {
@@ -200,9 +202,9 @@ export default function DashboardPage() {
                           <div className="hidden sm:block">
                             <TransactionStatusBadge status={t.status} />
                           </div>
-                          <div className="flex shrink-0 flex-col items-end gap-1">
+                          <div className="flex min-w-0 shrink-0 flex-col items-end gap-1">
                             <span
-                              className={`min-w-20 text-right text-sm font-semibold tabular-nums xl:min-w-24 ${
+                              className={`max-w-full text-right text-sm font-semibold tabular-nums [overflow-wrap:anywhere] sm:min-w-20 xl:min-w-24 ${
                                 t.direction === "in"
                                   ? "text-income"
                                   : "text-foreground"
@@ -241,26 +243,26 @@ export default function DashboardPage() {
 
 function DashboardSkeleton() {
   return (
-    <div className="space-y-5" role="status" aria-label="Carregando painel">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+    <div className="space-y-(--page-gap)" role="status" aria-label="Carregando painel">
+      <div className="grid grid-cols-2 gap-3 @min-[39rem]/dashboard:grid-cols-[1.28fr_1fr_1fr] sm:gap-4">
         {Array.from({ length: 3 }, (_, index) => (
           <div
             key={index}
-            className={`card animate-pulse p-5 ${index === 0 ? "col-span-2 sm:col-span-1" : ""}`}
+            className={`card min-w-0 animate-pulse p-(--panel-pad) ${index === 0 ? "col-span-2 @min-[39rem]/dashboard:col-span-1" : ""}`}
           >
-            <div className="h-3 w-24 rounded-full bg-border" />
-            <div className="mt-3 h-7 w-32 rounded-lg bg-border" />
+            <div className="h-3 w-24 max-w-full rounded-full bg-border" />
+            <div className="mt-3 h-7 w-32 max-w-full rounded-lg bg-border" />
           </div>
         ))}
       </div>
-      <div className="card animate-pulse p-5">
+      <div className="card animate-pulse p-(--panel-pad)">
         <div className="h-5 w-40 rounded-full bg-border" />
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="h-28 rounded-xl bg-border" />
           <div className="h-28 rounded-xl bg-border" />
         </div>
       </div>
-      <div className="card animate-pulse p-5">
+      <div className="card animate-pulse p-(--panel-pad)">
         <div className="h-5 w-44 rounded-full bg-border" />
         <div className="mt-5 space-y-3">
           {Array.from({ length: 3 }, (_, index) => (

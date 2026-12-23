@@ -97,8 +97,8 @@ export function Nav({ userId, userEmail, showBank }: NavProps) {
 
   return (
     <>
-      <aside className="sticky top-0 z-30 flex shrink-0 flex-col border-b border-border bg-sidebar/95 backdrop-blur-xl md:h-dvh md:w-[4.75rem] md:border-r md:border-b-0 lg:w-[15rem] xl:w-[16rem]">
-        <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-[max(.75rem,env(safe-area-inset-top))] md:flex-col md:px-3 md:pt-6 lg:flex-row lg:px-5 lg:pt-7 lg:pb-6">
+      <aside className="sticky top-0 z-30 grid shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-b border-border bg-sidebar/95 px-(--page-x) pt-[calc(var(--safe-top)+var(--bar-y))] pb-(--bar-y) backdrop-blur-xl max-md:short-screen:relative md:flex md:h-dvh md:w-[4.75rem] md:flex-col md:items-stretch md:gap-0 md:border-r md:border-b-0 md:px-0 md:pt-(--safe-top) md:pb-(--safe-bottom) md:short-screen:overflow-y-auto lg:w-[15rem] xl:w-[16rem]">
+        <div className="contents md:flex md:shrink-0 md:flex-col md:items-center md:justify-between md:gap-3 md:px-3 md:pt-6 md:pb-3 md:short-screen:py-2 lg:flex-row lg:px-5 lg:pt-7 lg:pb-6">
           <Link
             href="/"
             className="flex rounded-xl focus-visible:outline-2 focus-visible:outline-ring"
@@ -106,10 +106,10 @@ export function Nav({ userId, userEmail, showBank }: NavProps) {
           >
             <Brand
               compact
-              className="max-[364px]:[&>span]:text-base max-[364px]:gap-1.5"
+              className="max-[364px]:gap-1.5 max-[364px]:[&>span]:text-base max-[335px]:[&>svg]:size-9 max-[310px]:[&>span]:hidden"
             />
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="col-start-3 row-start-1 flex items-center gap-2">
             <NotificationCenter userId={userId} />
             <button
               type="button"
@@ -121,7 +121,7 @@ export function Nav({ userId, userEmail, showBank }: NavProps) {
             </button>
           </div>
         </div>
-        <div className="hidden min-h-0 flex-1 flex-col overflow-y-auto px-3 py-5 md:flex lg:px-4">
+        <div className="hidden min-h-0 flex-1 flex-col overflow-y-auto px-3 py-5 md:flex md:short-screen:flex-none md:short-screen:overflow-visible md:short-screen:py-2 lg:px-4">
           <p className="mb-3 hidden px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-muted/80 lg:block">
             Menu
           </p>
@@ -158,7 +158,7 @@ export function Nav({ userId, userEmail, showBank }: NavProps) {
         </div>
 
         <FinancialAssistant />
-        <div className="hidden border-t border-border p-3 md:block lg:p-4">
+        <div className="hidden shrink-0 border-t border-border p-3 md:block lg:p-4">
           <button
             type="button"
             onClick={handleOpenTips}
@@ -212,10 +212,10 @@ export function Nav({ userId, userEmail, showBank }: NavProps) {
       </aside>
 
       <nav
-        className="sticky bottom-0 z-40 order-last shrink-0 border-t border-border bg-sidebar/95 px-2 pt-1.5 pb-[max(.5rem,env(safe-area-inset-bottom))] shadow-[0_-10px_32px_rgba(15,23,42,0.06)] backdrop-blur-xl md:hidden"
+        className="sticky bottom-0 z-40 order-last shrink-0 border-t border-border bg-sidebar/95 px-2 pt-1.5 pb-[max(.5rem,var(--safe-bottom))] shadow-[0_-10px_32px_rgba(15,23,42,0.06)] backdrop-blur-xl md:hidden"
         aria-label="Navegação principal mobile"
       >
-        <div className="grid grid-cols-5 gap-0.5 installed:min-h-14 short-screen:installed:min-h-12">
+        <div className="mx-auto grid min-h-(--tab-height) max-w-lg grid-cols-5 gap-0.5">
           {mobileLinks.map((link) => {
             const active = isLinkActive(pathname, link.href);
             const Icon = link.icon;

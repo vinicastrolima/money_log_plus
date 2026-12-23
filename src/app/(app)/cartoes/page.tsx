@@ -158,8 +158,9 @@ export default function CartoesPage() {
   }
 
   return (
-    <div className="space-y-6 pb-4 lg:space-y-8">
+    <div className="flex min-w-0 grow flex-col gap-(--page-gap)">
       <PageHeader
+        inlineActions
         title="Cartões"
         description="Acompanhe sua carteira, compras e próximas faturas."
         actions={
@@ -184,7 +185,7 @@ export default function CartoesPage() {
               Criar primeiro cartão
             </Button>
           }
-          className="min-h-[360px]"
+          className="grow short-screen:py-5"
         />
       ) : (
         <>
@@ -376,8 +377,8 @@ function CardsPageSkeleton() {
   return (
     <div className="space-y-5" aria-label="Carregando cartões" aria-busy="true">
       <div className="animate-pulse rounded-[24px] bg-surface-strong p-4 sm:p-6 lg:p-8">
-        <div className="grid items-center gap-8 lg:grid-cols-[minmax(320px,440px)_1fr]">
-          <div className="mx-auto aspect-[1.586/1] w-full max-w-[420px] rounded-[22px] bg-border-strong" />
+        <div className="grid items-center gap-6 lg:grid-cols-2">
+          <div className="mx-auto aspect-[1.586/1] w-full max-w-[clamp(17rem,52svh,26.25rem)] rounded-[22px] bg-border-strong" />
           <div className="hidden space-y-4 lg:block">
             <div className="h-3 w-28 rounded-full bg-border-strong" />
             <div className="h-9 w-48 rounded-lg bg-border-strong" />

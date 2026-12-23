@@ -21,7 +21,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { filterByMonth, getExpenseByCategory, getExpenseTransactions } from "@/lib/budget";
-import { daysInMonth, formatCurrency, parseISODate } from "@/lib/utils";
+import { daysInMonth, formatAxisCurrency, formatCurrency, parseISODate } from "@/lib/utils";
 
 export default function ChartsPage() {
   const { loading, transactions, categories } = useData();
@@ -78,12 +78,13 @@ export default function ChartsPage() {
   const hasExpenses = totalExpense > 0;
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div className="@container/charts space-y-(--page-gap) [--chart-height:clamp(11rem,29svh,18rem)]">
       <PageHeader
         title="Gráficos"
         description="Entenda a distribuição e a evolução das suas movimentações."
         actions={
           <MonthSwitcher
+            className="max-sm:w-full"
             year={year}
             month0={month0}
             onChange={(y, m) => {
@@ -107,82 +108,85 @@ export default function ChartsPage() {
         </Card>
       ) : (
         <>
-          <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 gap-(--page-gap) @2xl/charts:grid-cols-2">
             {/* Pizza por categoria */}
-            <Card className="min-w-0 p-4 sm:p-5">
+            <Card className="@container">
               <div className="mb-3">
                 <h2 className="font-semibold">Gastos por categoria</h2>
                 <p className="text-xs text-muted">Participação de cada categoria nas saídas</p>
               </div>
-              <div className="h-60 min-w-0 sm:h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={byCategory}
-                      dataKey="total"
-                      nameKey="name"
-                      cx="50%"
-                      cy="50%"
-                      outerRadius={90}
-                      innerRadius={50}
-                      paddingAngle={2}
-                    >
-                      {byCategory.map((c, i) => (
-                        <Cell key={i} fill={c.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      formatter={(v) => formatCurrency(Number(v))}
-                      contentStyle={TOOLTIP_STYLE}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              <ul className="mt-2 space-y-2">
-                {byCategory.map((c, i) => (
-                  <li
-                    key={i}
-                    className="flex min-w-0 items-center justify-between gap-3 text-sm"
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ background: c.color }}
+              <div className="grid items-center gap-3 @lg:grid-cols-[2fr_3fr]">
+                <div className="h-(--chart-height) min-w-0">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={byCategory}
+                        dataKey="total"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        outerRadius="90%"
+                        innerRadius="52%"
+                        paddingAngle={2}
+                      >
+                        {byCategory.map((c, i) => (
+                          <Cell key={i} fill={c.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        formatter={(v) => formatCurrency(Number(v))}
+                        contentStyle={TOOLTIP_STYLE}
                       />
-                      <span className="truncate">{c.name}</span>
-                    </span>
-                    <span className="shrink-0 font-medium tabular-nums">
-                      {formatCurrency(c.total)}{" "}
-                      <span className="text-muted">
-                        ({Math.round((c.total / totalExpense) * 100)}%)
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <ul className="min-w-0 space-y-2">
+                  {byCategory.map((c, i) => (
+                    <li
+                      key={i}
+                      className="flex min-w-0 items-center justify-between gap-2 text-sm"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ background: c.color }}
+                        />
+                        <span className="truncate">{c.name}</span>
                       </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
+                      <span className="max-w-[65%] shrink-0 text-right font-medium tabular-nums [overflow-wrap:anywhere]">
+                        {formatCurrency(c.total)}{" "}
+                        <span className="text-muted">
+                          ({Math.round((c.total / totalExpense) * 100)}%)
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </Card>
 
             {/* Prevista x diaria */}
-            <Card className="min-w-0 p-4 sm:p-5">
+            <Card className="flex flex-col">
               <div className="mb-3">
                 <h2 className="font-semibold">Prevista x diária</h2>
                 <p className="text-xs text-muted">Contas planejadas comparadas aos gastos do dia a dia</p>
               </div>
-              <div className="h-60 min-w-0 sm:h-72">
+              <div className="my-auto h-(--chart-height) max-h-96 min-w-0 grow">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={prevVsDaily} margin={{ left: 0, right: 8 }}>
                     <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="name" fontSize={12} />
+                    <XAxis dataKey="name" fontSize={12} stroke="var(--muted)" />
                     <YAxis
                       fontSize={11}
+                      stroke="var(--muted)"
                       tickFormatter={formatAxisCurrency}
-                      width={52}
+                      width="auto"
                     />
                     <Tooltip
                       formatter={(v) => formatCurrency(Number(v))}
                       contentStyle={TOOLTIP_STYLE}
                     />
-                    <Bar dataKey="valor" radius={[6, 6, 0, 0]}>
+                    <Bar dataKey="valor" maxBarSize={100} radius={[6, 6, 0, 0]}>
                       {prevVsDaily.map((d, i) => (
                         <Cell key={i} fill={d.color} />
                       ))}
@@ -194,32 +198,27 @@ export default function ChartsPage() {
           </div>
 
           {/* Barras por dia */}
-          <Card className="min-w-0 p-4 sm:p-5">
+          <Card>
             <div className="mb-3">
               <h2 className="font-semibold">Movimentação por dia</h2>
               <p className="text-xs text-muted">Entradas e saídas ao longo do mês</p>
-              <p className="mt-1 text-xs text-muted lg:hidden">
-                Arraste horizontalmente para visualizar todos os dias.
-              </p>
             </div>
-            <div className="overflow-x-auto overscroll-x-contain">
-              <div className="h-72 min-w-[680px] lg:min-w-0">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={byDay} margin={{ left: 0, right: 8 }}>
-                    <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="dia" fontSize={11} interval={2} />
-                    <YAxis fontSize={11} tickFormatter={formatAxisCurrency} width={52} />
-                    <Tooltip
-                      formatter={(v) => formatCurrency(Number(v))}
-                      labelFormatter={(l) => `Dia ${l}`}
-                      contentStyle={TOOLTIP_STYLE}
-                    />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="Entradas" fill="#16a34a" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="Saídas" fill="#dc2626" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+            <div className="h-[clamp(13rem,32svh,20rem)] min-w-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={byDay} barCategoryGap="10%" barGap={1} margin={{ left: 0, right: 8 }}>
+                  <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="dia" fontSize={11} interval="preserveStartEnd" minTickGap={14} stroke="var(--muted)" />
+                  <YAxis fontSize={11} tickFormatter={formatAxisCurrency} width="auto" stroke="var(--muted)" />
+                  <Tooltip
+                    formatter={(v) => formatCurrency(Number(v))}
+                    labelFormatter={(l) => `Dia ${l}`}
+                    contentStyle={TOOLTIP_STYLE}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Bar dataKey="Entradas" fill="var(--income)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Saídas" fill="var(--expense)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
           </Card>
         </>
@@ -236,26 +235,21 @@ const TOOLTIP_STYLE: React.CSSProperties = {
   fontSize: 12,
 };
 
-function formatAxisCurrency(value: number) {
-  if (Math.abs(value) >= 1000) return `R$${Math.round(value / 1000)}k`;
-  return `R$${Math.round(value)}`;
-}
-
 function ChartsSkeleton() {
   return (
-    <div className="space-y-4" role="status" aria-label="Carregando gráficos">
-      <div className="grid gap-4 lg:grid-cols-2">
+    <div className="space-y-(--page-gap)" role="status" aria-label="Carregando gráficos">
+      <div className="grid gap-(--page-gap) @2xl/charts:grid-cols-2">
         {Array.from({ length: 2 }, (_, index) => (
-          <div key={index} className="card animate-pulse p-5">
+          <div key={index} className="card animate-pulse p-(--panel-pad)">
             <div className="h-5 w-40 rounded-full bg-border" />
             <div className="mt-2 h-3 w-56 max-w-full rounded-full bg-border" />
-            <div className="mt-5 h-60 rounded-xl bg-border sm:h-72" />
+            <div className="mt-5 h-(--chart-height) rounded-xl bg-border" />
           </div>
         ))}
       </div>
-      <div className="card animate-pulse p-5">
+      <div className="card animate-pulse p-(--panel-pad)">
         <div className="h-5 w-44 rounded-full bg-border" />
-        <div className="mt-5 h-72 rounded-xl bg-border" />
+        <div className="mt-5 h-[clamp(13rem,32svh,20rem)] rounded-xl bg-border" />
       </div>
       <span className="sr-only">Carregando...</span>
     </div>

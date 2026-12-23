@@ -36,7 +36,7 @@ import {
   paymentsByMonthRange,
   spendingByCategoryInMonth,
 } from "@/lib/cards";
-import { cn, formatCurrency, MONTH_NAMES_PT } from "@/lib/utils";
+import { cn, formatAxisCurrency, formatCurrency, MONTH_NAMES_PT } from "@/lib/utils";
 
 interface Props {
   creditCards: CreditCard[];
@@ -65,15 +65,6 @@ interface MetricProps {
   highlight?: string;
 }
 
-const compactNumber = new Intl.NumberFormat("pt-BR", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
-
-function formatAxisCurrency(value: number): string {
-  return `R$ ${compactNumber.format(value)}`;
-}
-
 function Metric({
   label,
   value,
@@ -85,30 +76,30 @@ function Metric({
 }: MetricProps) {
   const interactive = Boolean(onClick) && !disabled;
   const className = cn(
-    "card min-w-0 p-3.5 text-left shadow-none transition-colors sm:p-4",
+    "card flex min-w-0 flex-col p-3 text-left shadow-none transition-colors sm:p-4",
     interactive &&
       "cursor-pointer hover:border-primary/30 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
   );
 
   const body = (
     <>
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex w-full items-start justify-between gap-2">
         <p className="text-xs font-medium text-muted">{label}</p>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <Icon size={16} aria-hidden="true" />
         </span>
       </div>
-      <p className="mt-2 truncate text-lg font-semibold tracking-tight sm:text-xl">
+      <p className="mt-2 text-base font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] min-[390px]:text-lg sm:text-xl">
         {value}
       </p>
       {highlight && (
-        <p className="mt-1 truncate text-[11px] font-medium text-primary sm:text-xs">
+        <p className="mt-1 text-[11px] font-medium text-primary [overflow-wrap:anywhere] sm:text-xs">
           {highlight}
         </p>
       )}
-      <p className="mt-1 truncate text-[11px] text-muted sm:text-xs">{detail}</p>
+      <p className="mt-1 text-[11px] text-muted [overflow-wrap:anywhere] sm:text-xs">{detail}</p>
       {interactive && (
-        <p className="mt-2 text-[10px] font-medium uppercase tracking-wide text-primary/80">
+        <p className="mt-auto pt-2 text-[10px] font-medium uppercase tracking-wide text-primary/80">
           Ver lista
         </p>
       )}
@@ -366,9 +357,7 @@ export function CardChartsPanel({
             Parcelas por vencimento e categoria
           </p>
         </div>
-        <div className="self-stretch sm:self-auto">
-          <MonthSwitcher year={year} month0={month0} onChange={onMonthChange} />
-        </div>
+        <MonthSwitcher className="max-sm:w-full sm:shrink-0" year={year} month0={month0} onChange={onMonthChange} />
       </div>
 
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
@@ -446,7 +435,7 @@ export function CardChartsPanel({
         </Card>
       ) : (
         <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(18rem,0.82fr)_minmax(0,1.18fr)]">
-          <Card className="min-w-0 p-4 sm:p-5">
+          <Card className="min-w-0 p-(--panel-pad)">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="font-semibold">Por categoria</h3>
@@ -460,14 +449,14 @@ export function CardChartsPanel({
             </div>
 
             {totalCategory === 0 ? (
-              <div className="flex min-h-56 flex-col items-center justify-center px-4 text-center">
+              <div className="flex min-h-[clamp(12rem,26svh,15rem)] flex-col items-center justify-center px-4 text-center">
                 <ReceiptText size={22} className="text-muted" aria-hidden="true" />
                 <p className="mt-2 text-sm font-medium">Sem vencimentos neste mês</p>
                 <p className="mt-1 text-xs text-muted">Escolha outro período para ver as categorias.</p>
               </div>
             ) : (
               <>
-                <div className="relative mx-auto mt-2 h-52 w-full max-w-sm sm:h-56">
+                <div className="relative mx-auto mt-2 h-[clamp(12rem,26svh,15rem)] w-full max-w-sm">
                   <ResponsiveContainer width="100%" height="100%" debounce={50}>
                     <PieChart accessibilityLayer>
                       <Pie
@@ -530,7 +519,7 @@ export function CardChartsPanel({
             )}
           </Card>
 
-          <Card className="min-w-0 p-4 sm:p-5">
+          <Card className="min-w-0 p-(--panel-pad)">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <h3 className="font-semibold">Evolução das faturas</h3>
@@ -556,7 +545,7 @@ export function CardChartsPanel({
               </div>
             )}
 
-            <div className="mt-3 h-64 min-w-0 sm:h-72">
+            <div className="mt-3 h-[clamp(12rem,32svh,18rem)] min-w-0">
               <ResponsiveContainer width="100%" height="100%" debounce={50}>
                 <BarChart
                   accessibilityLayer
@@ -578,7 +567,7 @@ export function CardChartsPanel({
                     tickLine={false}
                     tick={{ fill: "var(--muted)", fontSize: 10 }}
                     tickFormatter={formatAxisCurrency}
-                    width={54}
+                    width="auto"
                   />
                   <Tooltip
                     content={CurrencyTooltip}

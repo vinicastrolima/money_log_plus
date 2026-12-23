@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cn,
   daysInMonth,
+  formatAxisCurrency,
   formatCurrency,
   formatDateBR,
   MONTH_NAMES_PT,
@@ -23,6 +24,17 @@ describe("formatCurrency", () => {
 
   it("mascara valor quando hidden=true", () => {
     expect(formatCurrency(99, true)).toBe("***");
+  });
+});
+
+describe("formatAxisCurrency", () => {
+  it("distingue os intervalos do eixo entre mil e dois mil reais", () => {
+    expect(formatAxisCurrency(1500)).toMatch(/R\$\s*1,5\s*mil/);
+    expect(new Set([0, 500, 1000, 1500, 2000].map(formatAxisCurrency)).size).toBe(5);
+  });
+
+  it("preserva centavos quando a escala é menor que um real", () => {
+    expect(formatAxisCurrency(0.25)).toMatch(/R\$\s*0,25/);
   });
 });
 

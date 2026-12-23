@@ -13,6 +13,15 @@ export function formatCurrency(value: number, hidden = false): string {
   }).format(value);
 }
 
+const axisNumber = new Intl.NumberFormat("pt-BR", {
+  notation: "compact",
+  maximumSignificantDigits: 3,
+});
+
+export function formatAxisCurrency(value: number): string {
+  return `R$ ${axisNumber.format(value)}`;
+}
+
 export function formatDateBR(date: string | Date): string {
   const d = typeof date === "string" ? parseISODate(date) : date;
   return new Intl.DateTimeFormat("pt-BR", {

@@ -94,13 +94,13 @@ function TransactionList() {
   }
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div className="space-y-(--page-gap)">
       <PageHeader
         title="Transações"
-        className="flex-row items-center gap-2 sm:items-center [&>div:last-child]:w-auto"
+        inlineActions
         actions={
           <>
-            <HideValuesToggle className="h-10 w-10 text-muted" />
+            <HideValuesToggle className="size-11 text-muted" />
             <Button onClick={() => openEditor(null)} aria-label="Nova transação" className="px-3 sm:px-4">
               <Plus size={18} />
               <span>Nova<span className="hidden sm:inline"> transação</span></span>
@@ -110,7 +110,7 @@ function TransactionList() {
       />
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-center gap-3 sm:flex-nowrap">
-          <MonthSwitcher year={year} month0={month0} onChange={selectMonth} />
+          <MonthSwitcher className="max-sm:w-full" year={year} month0={month0} onChange={selectMonth} />
           <div className="flex w-full min-w-0 items-center gap-2 sm:ml-3 sm:flex-1">
             <div className="relative min-w-0 flex-1">
               <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
@@ -131,7 +131,7 @@ function TransactionList() {
               className={cn("gap-1.5 px-3", (expanded || filterCount > 0) && "border-primary/30 bg-primary-soft text-primary")}
             >
               <SlidersHorizontal size={16} />
-              Filtros
+              <span className="max-[360px]:sr-only">Filtros</span>
               {filterCount > 0 && (
                 <span className="grid h-5 w-5 place-items-center rounded-full bg-primary text-xs text-primary-foreground">
                   {filterCount}
@@ -143,7 +143,7 @@ function TransactionList() {
         </div>
 
         <div id="transaction-filters" hidden={!expanded}>
-          <Card className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Card className="grid grid-cols-2 gap-3 xl:grid-cols-4 [&>div]:min-w-0">
             <div>
               <Label htmlFor="direction">Movimentação</Label>
               <Select
@@ -151,7 +151,7 @@ function TransactionList() {
                 value={filters.direction}
                 onChange={(e) => setFilters({ ...filters, direction: e.target.value })}
               >
-                <option value="all">Entradas e saídas</option>
+                <option value="all">Todas</option>
                 <option value="in">Entradas</option>
                 <option value="out">Saídas</option>
               </Select>
@@ -163,7 +163,7 @@ function TransactionList() {
                 value={filters.type}
                 onChange={(e) => setFilters({ ...filters, type: e.target.value })}
               >
-                <option value="all">Todos os tipos</option>
+                <option value="all">Todos</option>
                 <option value="prevista">Previstas</option>
                 <option value="diaria">Diárias</option>
               </Select>
@@ -175,7 +175,7 @@ function TransactionList() {
                 value={filters.category}
                 onChange={(e) => setFilters({ ...filters, category: e.target.value })}
               >
-                <option value="all">Todas as categorias</option>
+                <option value="all">Todas</option>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 <option value="none">Sem categoria</option>
               </Select>
@@ -187,7 +187,7 @@ function TransactionList() {
                 value={filters.status}
                 onChange={(e) => setFilters({ ...filters, status: e.target.value })}
               >
-                <option value="all">Todos os status</option>
+                <option value="all">Todos</option>
                 {TX_STATUS_ORDER.map((status) => (
                   <option key={status} value={status}>{TX_STATUS[status].label}</option>
                 ))}
@@ -206,29 +206,29 @@ function TransactionList() {
         />
       ) : (
         <>
-          <Card className="grid grid-cols-2 gap-y-3 p-4 sm:grid-cols-3 sm:p-5">
+          <Card className="grid grid-cols-2 gap-y-2 sm:grid-cols-3">
             <div className="min-w-0 pr-3">
               <p className="text-sm text-muted">Entradas</p>
-              <p className="mt-1 break-words font-semibold tabular-nums text-income sm:text-xl">
+              <p className="mt-1 font-semibold tabular-nums text-income [overflow-wrap:anywhere] sm:text-lg xl:text-xl">
                 {formatCurrency(summary.income, hidden)}
               </p>
             </div>
-            <div className="min-w-0 border-l border-border pl-4 sm:px-6">
+            <div className="min-w-0 border-l border-border pl-3 sm:px-4 xl:px-6">
               <p className="text-sm text-muted">Saídas</p>
-              <p className="mt-1 break-words font-semibold tabular-nums text-expense sm:text-xl">
+              <p className="mt-1 font-semibold tabular-nums text-expense [overflow-wrap:anywhere] sm:text-lg xl:text-xl">
                 {formatCurrency(summary.expense, hidden)}
               </p>
             </div>
-            <div className="col-span-2 flex items-center justify-between gap-2 border-t border-border pt-3 sm:col-span-1 sm:block sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
+            <div className="col-span-2 flex items-center justify-between gap-2 border-t border-border pt-2 sm:col-span-1 sm:block sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0 xl:pl-6">
               <p className="shrink-0 text-sm text-muted">{narrowed ? "Saldo filtrado" : "Saldo do mês"}</p>
-              <p className="min-w-0 break-words font-semibold tabular-nums max-sm:text-right sm:mt-1 sm:text-xl">
+              <p className="min-w-0 font-semibold tabular-nums [overflow-wrap:anywhere] max-sm:text-right sm:mt-1 sm:text-lg xl:text-xl">
                 {formatCurrency(summary.balance, hidden)}
               </p>
             </div>
           </Card>
 
           <section aria-label="Lançamentos do mês">
-            <div className="mb-2 flex min-h-10 items-center justify-between gap-2">
+            <div className="mb-2 flex min-h-6 items-center justify-between gap-2">
               <h2 className="text-sm font-semibold" aria-live="polite">
                 {filtered.length} {filtered.length === 1 ? "transação" : "transações"}
               </h2>
@@ -256,14 +256,14 @@ function TransactionList() {
                     return (
                       <li key={t.id}>
                         {filtered[index - 1]?.date !== t.date && (
-                          <h3 className="border-b border-border bg-surface px-4 py-2.5 text-xs font-semibold text-muted first-letter:uppercase sm:px-5">
+                          <h3 className="border-b border-border bg-surface px-(--panel-pad) py-2 text-xs font-semibold text-muted first-letter:uppercase sm:py-2.5">
                             <time dateTime={t.date}>{dayLabel.format(parseISODate(t.date))}</time>
                           </h3>
                         )}
                         <button
                           type="button"
                           onClick={() => openEditor(t)}
-                          className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 sm:px-5"
+                          className="flex w-full items-center gap-3 px-(--panel-pad) py-3.5 text-left transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 short-screen:py-2.5"
                         >
                           <span className={cn("hidden h-9 w-9 shrink-0 items-center justify-center rounded-full min-[375px]:flex",
                             income ? "bg-income-bg text-income" : "bg-expense-bg text-expense")}>
@@ -281,8 +281,8 @@ function TransactionList() {
                             </span>
                           </span>
                           <TransactionStatusBadge status={t.status} className="hidden sm:inline-flex" />
-                          <span className="flex max-w-[52%] flex-col items-end gap-1 sm:w-44">
-                            <span className={cn("break-words text-right text-sm font-semibold tabular-nums sm:text-base",
+                          <span className="flex min-w-0 max-w-[52%] flex-col items-end gap-1 sm:w-40 xl:w-44">
+                            <span className={cn("text-right text-sm font-semibold tabular-nums [overflow-wrap:anywhere] sm:text-base",
                               income ? "text-income" : "text-expense")}>
                               {income ? "+" : "−"}{formatCurrency(t.amount, hidden)}
                             </span>
@@ -311,7 +311,7 @@ function TransactionList() {
 
 function ListSkeleton() {
   return (
-    <div role="status" aria-label="Carregando transações" className="space-y-5">
+    <div role="status" aria-label="Carregando transações" className="space-y-(--page-gap)">
       <div className="card h-24 animate-pulse" />
       <div className="card divide-y divide-border">
         {Array.from({ length: 5 }, (_, index) => (

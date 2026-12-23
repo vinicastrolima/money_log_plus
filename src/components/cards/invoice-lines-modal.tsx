@@ -37,7 +37,7 @@ export function InvoiceLinesModal({
 
   return (
     <Modal open={open} onClose={onClose} title={title} className="sm:max-w-xl">
-      {subtitle && <p className="-mt-2 mb-4 text-sm text-muted">{subtitle}</p>}
+      {subtitle && <p className="-mt-2 mb-4 text-sm text-muted [overflow-wrap:anywhere]">{subtitle}</p>}
 
       {empty ? (
         <div className="rounded-2xl border border-dashed border-border px-5 py-10 text-center">
@@ -77,7 +77,7 @@ export function InvoiceLinesModal({
               )}
             </span>
           </div>
-          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border sm:max-h-[min(28rem,55dvh)] sm:overflow-y-auto">
+          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border sm:max-h-[min(28rem,55dvh)] sm:overflow-y-auto sm:short-screen:max-h-none">
             {lines.map((line) => {
               const category = categories.find((item) => item.id === line.categoryId);
               const key = `${line.cardId}-${line.purchaseId}-${line.dueDate}-${line.installmentNumber}`;

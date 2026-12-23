@@ -20,7 +20,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "card flex min-h-56 flex-col items-center justify-center border-dashed px-6 py-10 text-center",
+        "card flex min-h-[clamp(10rem,28svh,18rem)] min-w-0 flex-col items-center justify-center border-dashed px-(--panel-pad) py-[clamp(1.25rem,4svh,2.5rem)] text-center",
         className
       )}
     >
@@ -35,7 +35,7 @@ export function EmptyState({
       {description && (
         <p className="mt-1.5 max-w-md text-sm leading-6 text-muted">{description}</p>
       )}
-      {action && <div className="mt-5">{action}</div>}
+      {action && <div className="mt-(--page-gap) max-w-full">{action}</div>}
     </div>
   );
 }

@@ -54,7 +54,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto grid min-h-dvh max-w-[108rem] bg-background lg:grid-cols-[1.05fr_1fr] lg:p-5">
+    <main className="mx-auto grid min-h-dvh max-w-[108rem] grid-cols-1 bg-background pl-(--safe-left) pr-(--safe-right) lg:grid-cols-[1.05fr_1fr] lg:gap-5 lg:py-(--page-y) lg:pl-[max(1.25rem,var(--safe-left))] lg:pr-[max(1.25rem,var(--safe-right))]">
       <section className={styles.artwork} aria-label="Money Log Plus">
         <Brand className="relative z-10 text-white [&_span]:text-white" />
         <div className={styles.illustration} aria-hidden>
@@ -100,11 +100,11 @@ export default function LoginPage() {
           <span className="text-[#cca8ff]">no seu ritmo.</span>
         </h2>
       </section>
-      <section className="flex items-center justify-center px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] sm:px-10">
+      <section className="flex min-w-0 items-center justify-center px-[clamp(1rem,6vw,2.5rem)] pt-[calc(var(--page-y)+var(--safe-top))] pb-[calc(var(--page-y)+var(--safe-bottom))]">
         <div className="intro w-full max-w-[24rem]">
-          <Brand className="mb-12 lg:hidden" />
-          <div className="mb-8">
-            <h1 className="text-[2rem] leading-tight font-semibold tracking-[-.05em] sm:text-4xl">
+          <Brand className="mb-[clamp(1rem,5svh,3rem)] lg:hidden" />
+          <div className="mb-[clamp(1rem,3.5svh,2rem)]">
+            <h1 className="text-[clamp(1.625rem,7.6vw,2.25rem)] leading-tight font-semibold tracking-[-.05em]">
               {mode === "login" ? "Boas-vindas de volta" : "Crie sua conta"}
             </h1>
             <p className="mt-2 text-[.95rem] leading-6 text-muted">
@@ -113,7 +113,7 @@ export default function LoginPage() {
                 : "Cadastre seu e-mail e escolha uma senha."}
             </p>
           </div>
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-(--page-gap)">
             <div>
               <Label htmlFor="email">E-mail</Label>
               <Input
@@ -199,7 +199,7 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <p className="mt-5 text-center text-sm text-muted">
+          <p className="mt-(--page-gap) text-center text-sm text-muted">
             {mode === "login" ? "Ainda não tem conta? " : "Já tem uma conta? "}
             <button
               type="button"

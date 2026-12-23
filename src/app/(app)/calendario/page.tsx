@@ -79,7 +79,7 @@ export default function CalendarPage() {
     : undefined;
 
   return (
-    <div className="flex grow flex-col gap-4 max-sm:short-screen:gap-2 sm:gap-6 lg:max-h-[56rem]">
+    <div className="flex grow flex-col gap-(--page-gap) max-sm:short-screen:gap-2 lg:landscape:max-h-[56rem]">
       <PageHeader
         title="Calendário"
         description="Selecione um dia para ver ou adicionar transações."

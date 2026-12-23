@@ -450,8 +450,8 @@ function CardDetailModalContent({
         className="max-w-2xl"
         contentClassName="px-4 pt-4 sm:px-6 sm:pt-6"
       >
-        <div className="space-y-5">
-          <div className="mx-auto w-full max-w-sm">
+        <div className="space-y-(--page-gap)">
+          <div className="mx-auto w-full max-w-[clamp(17rem,52svh,24rem)]">
             <WalletCardVisual
               data={{
                 card,
@@ -471,7 +471,7 @@ function CardDetailModalContent({
             </span>
             <div className="min-w-0">
               <p className="text-xs font-medium text-muted">Em aberto</p>
-              <p className="mt-0.5 truncate text-sm font-semibold tabular-nums sm:text-base">
+              <p className="mt-0.5 text-sm font-semibold tabular-nums [overflow-wrap:anywhere] sm:text-base">
                 {formatCurrency(openTotal)}
                 {nextPayment ? (
                   <span className="font-normal text-muted">
@@ -494,8 +494,8 @@ function CardDetailModalContent({
           {!editingSettings ? (
             <div
               className={cn(
-                "grid gap-2.5",
-                canPrepay ? "grid-cols-3" : "grid-cols-2"
+                "grid grid-cols-2 gap-2.5",
+                canPrepay && "min-[30rem]:grid-cols-3"
               )}
             >
               <Button
@@ -503,22 +503,22 @@ function CardDetailModalContent({
                 className="min-h-11 px-2 sm:px-4"
                 onClick={() => setEditingSettings(true)}
               >
-                <Pencil size={16} aria-hidden="true" />
-                <span className="truncate">Configurar</span>
+                <Pencil size={16} className="max-[23rem]:hidden" aria-hidden="true" />
+                Configurar
               </Button>
               <Button className="min-h-11 px-2 sm:px-4" onClick={openNewPurchase}>
-                <ShoppingBag size={16} aria-hidden="true" />
-                <span className="truncate">Nova compra</span>
+                <ShoppingBag size={16} className="max-[23rem]:hidden" aria-hidden="true" />
+                Nova compra
               </Button>
               {canPrepay ? (
                 <Button
                   variant="outline"
-                  className="min-h-11 px-2 sm:px-4"
+                  className="min-h-11 px-2 max-[30rem]:col-span-2 sm:px-4"
                   onClick={openNewPrepayment}
                   disabled={remainingToPrepay <= 0.005}
                 >
                   <Banknote size={16} aria-hidden="true" />
-                  <span className="truncate">Antecipar</span>
+                  Antecipar
                 </Button>
               ) : null}
             </div>
@@ -748,7 +748,7 @@ function CardDetailModalContent({
                 </Button>
               </div>
             ) : (
-              <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border sm:max-h-80 sm:overflow-y-auto">
+              <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border sm:max-h-80 sm:overflow-y-auto sm:short-screen:max-h-none">
                 {purchases.map((purchase) => {
                   const category = categories.find((item) => item.id === purchase.category_id);
                   const perInstallment =
@@ -857,7 +857,7 @@ function CardDetailModalContent({
                 </Button>
               </div>
             ) : (
-              <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border sm:max-h-72 sm:overflow-y-auto">
+              <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border sm:max-h-72 sm:overflow-y-auto sm:short-screen:max-h-none">
                 {subscriptions.map((subscription) => {
                   const category = categories.find((item) => item.id === subscription.category_id);
 
@@ -869,7 +869,7 @@ function CardDetailModalContent({
                         !subscription.active && "bg-surface"
                       )}
                     >
-                      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:gap-3">
+                      <div className="grid grid-cols-1 items-center gap-2 min-[26rem]:grid-cols-[minmax(0,1fr)_auto] sm:gap-3">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="truncate text-sm font-semibold">{subscription.description}</p>
@@ -900,7 +900,7 @@ function CardDetailModalContent({
                             <span className="ml-1 text-xs font-normal text-muted">/ mês</span>
                           </p>
                         </div>
-                        <div className="flex shrink-0 items-center">
+                        <div className="flex shrink-0 items-center justify-end">
                           <Button
                             type="button"
                             variant="ghost"

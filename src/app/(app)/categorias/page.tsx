@@ -125,19 +125,21 @@ export default function CategoriesPage() {
   }
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div className="grid min-w-0 grid-cols-1 gap-(--page-gap) md:grid-cols-2">
       <PageHeader
         title="Categorias"
         description="Organize suas movimentações e configure a meta diária."
+        inlineActions
+        className="col-span-full"
         actions={
-          <Button className="w-full sm:w-auto" onClick={openNew}>
-            <Plus size={18} /> Nova categoria
+          <Button onClick={openNew} aria-label="Nova categoria">
+            <Plus size={18} /> <span>Nova<span className="hidden sm:inline"> categoria</span></span>
           </Button>
         }
       />
 
       {/* Meta diaria */}
-      <Card className="p-4 sm:p-5">
+      <Card className="flex flex-col justify-between gap-3">
         <div className="flex items-start gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Target size={17} />
@@ -149,34 +151,31 @@ export default function CategoriesPage() {
             </p>
           </div>
         </div>
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="w-full sm:max-w-48">
-            <span className="mb-1.5 block text-xs font-medium text-muted">Valor por dia</span>
-            <Input
-              id="target"
-              inputMode="decimal"
-              value={targetValue}
-              onChange={(e) => setTarget(e.target.value)}
-              aria-describedby={settings ? "target-current" : undefined}
-            />
-          </div>
-          <Button className="w-full sm:w-auto" variant="secondary" onClick={handleSaveTarget}>
-            Salvar meta
-          </Button>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
           {settings && (
             <span
               id="target-current"
-              className="rounded-lg bg-surface px-3 py-2 text-sm text-muted sm:ml-auto"
+              className="col-span-full rounded-lg bg-surface px-3 py-2 text-sm text-muted [overflow-wrap:anywhere]"
             >
               Atual: <strong className="font-semibold tabular-nums text-foreground">
                 {formatCurrency(settings.daily_target)}/dia
               </strong>
             </span>
           )}
+          <Input
+            id="target"
+            inputMode="decimal"
+            value={targetValue}
+            onChange={(e) => setTarget(e.target.value)}
+            aria-describedby={settings ? "target-current" : undefined}
+          />
+          <Button variant="secondary" onClick={handleSaveTarget}>
+            Salvar meta
+          </Button>
         </div>
       </Card>
 
-      <Card className="p-4 sm:p-5">
+      <Card className="flex flex-col justify-between gap-3">
         <div className="flex items-start gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Brain size={17} />
@@ -188,23 +187,21 @@ export default function CategoriesPage() {
             </p>
           </div>
         </div>
-        <div className="mt-4">
-          <Button
-            className="w-full sm:w-auto"
-            variant="secondary"
-            disabled={purgingMemory}
-            onClick={() => void handlePurgeAssistantMemory()}
-          >
-            {purgingMemory ? "Limpando…" : "Limpar memória e conversas"}
-          </Button>
-        </div>
+        <Button
+          className="h-auto min-h-11 py-2"
+          variant="secondary"
+          disabled={purgingMemory}
+          onClick={() => void handlePurgeAssistantMemory()}
+        >
+          {purgingMemory ? "Limpando…" : "Limpar memória e conversas"}
+        </Button>
       </Card>
 
       {loading ? (
         <CategoriesSkeleton />
       ) : (
-        <Card className="p-0">
-          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
+        <Card className="col-span-full p-0">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-(--panel-pad) py-3.5 short-screen:py-2.5">
             <div>
               <h2 className="font-semibold">Suas categorias</h2>
               <p className="text-xs text-muted">Cores e tipos usados nos lançamentos</p>
@@ -228,7 +225,7 @@ export default function CategoriesPage() {
           ) : (
             <ul className="divide-y divide-border">
               {categories.map((c) => (
-                <li key={c.id} className="flex items-center gap-3 px-4 py-3 sm:px-5 sm:py-4">
+                <li key={c.id} className="flex items-center gap-3 px-(--panel-pad) py-3 short-screen:py-2">
                   <span
                     className="h-3.5 w-3.5 shrink-0 rounded-full ring-4 ring-card"
                     style={{ background: c.color }}
@@ -299,13 +296,13 @@ export default function CategoriesPage() {
           </div>
           <div>
             <Label>Cor</Label>
-            <div className="flex flex-wrap gap-2.5">
+            <div className="grid grid-cols-6 justify-items-center gap-2 min-[480px]:grid-cols-8">
               {PALETTE.map((p) => (
                 <button
                   key={p}
                   type="button"
                   onClick={() => setColor(p)}
-                  className={`h-10 w-10 rounded-full transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+                  className={`aspect-square w-full max-w-10 rounded-full transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
                     color === p ? "scale-105 ring-2 ring-primary ring-offset-2" : ""
                   }`}
                   style={{ background: p }}
@@ -336,7 +333,7 @@ export default function CategoriesPage() {
 
 function CategoriesSkeleton() {
   return (
-    <div className="card animate-pulse overflow-hidden p-0" role="status" aria-label="Carregando categorias">
+    <div className="card col-span-full animate-pulse overflow-hidden p-0" role="status" aria-label="Carregando categorias">
       <div className="border-b border-border p-4 sm:p-5">
         <div className="h-5 w-36 rounded-full bg-border" />
         <div className="mt-2 h-3 w-52 max-w-full rounded-full bg-border" />
