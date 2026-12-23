@@ -20,7 +20,7 @@ export default async function AppLayout({
   const access = bankAccess(user.id);
   return (
     <DataProvider bankAccess={access}>
-      <div className="min-h-dvh bg-background md:flex">
+      <div className="flex min-h-dvh flex-col bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:flex-row">
         <a
           href="#conteudo-principal"
           className="fixed left-4 top-3 z-[80] -translate-y-20 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-lg transition-transform focus:translate-y-0 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
@@ -31,9 +31,9 @@ export default async function AppLayout({
         <main
           id="conteudo-principal"
           tabIndex={-1}
-          className="min-w-0 flex-1 pb-[calc(5.75rem+env(safe-area-inset-bottom))] outline-none md:pb-0"
+          className="flex min-w-0 flex-auto flex-col outline-none md:flex-1"
         >
-          <div className="mx-auto w-full max-w-[90rem] px-4 py-5 sm:px-6 sm:py-7 md:px-8 md:py-8 xl:px-10 xl:py-9 2xl:px-12">
+          <div className="mx-auto flex w-full max-w-[90rem] grow flex-col px-4 py-[clamp(.75rem,2dvh,1.25rem)] sm:px-6 sm:py-7 md:px-8 md:py-8 xl:px-10 xl:py-9 2xl:px-12">
             {children}
           </div>
         </main>

@@ -2,15 +2,16 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { MONTH_NAMES_PT } from "@/lib/utils";
+import { cn, MONTH_NAMES_PT } from "@/lib/utils";
 
 interface Props {
   year: number;
   month0: number;
+  className?: string;
   onChange: (year: number, month0: number) => void;
 }
 
-export function MonthSwitcher({ year, month0, onChange }: Props) {
+export function MonthSwitcher({ year, month0, onChange, className }: Props) {
   function shift(delta: number) {
     const d = new Date(year, month0 + delta, 1);
     onChange(d.getFullYear(), d.getMonth());
@@ -18,7 +19,10 @@ export function MonthSwitcher({ year, month0, onChange }: Props) {
 
   return (
     <div
-      className="inline-grid h-11 w-fit max-w-full grid-cols-[2.4rem_minmax(7.1rem,1fr)_2.4rem] items-center rounded-xl border bg-card shadow-xs"
+      className={cn(
+        "inline-grid h-11 w-fit max-w-full grid-cols-[2.4rem_minmax(7.1rem,1fr)_2.4rem] items-center rounded-xl border bg-card shadow-xs",
+        className
+      )}
       role="group"
       aria-label="Selecionar mês"
     >

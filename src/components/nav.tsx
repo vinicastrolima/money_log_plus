@@ -101,7 +101,7 @@ export function Nav({ userId, userEmail, showBank }: NavProps) {
         <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-[max(.75rem,env(safe-area-inset-top))] md:flex-col md:px-3 md:pt-6 lg:flex-row lg:px-5 lg:pt-7 lg:pb-6">
           <Link
             href="/"
-            className="rounded-xl focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex rounded-xl focus-visible:outline-2 focus-visible:outline-ring"
             aria-label="Money Log Plus, ir ao painel"
           >
             <Brand
@@ -212,11 +212,10 @@ export function Nav({ userId, userEmail, showBank }: NavProps) {
       </aside>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-sidebar/95 px-2 pt-1.5 shadow-[0_-10px_32px_rgba(15,23,42,0.06)] backdrop-blur-xl md:hidden"
-        style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
+        className="sticky bottom-0 z-40 order-last shrink-0 border-t border-border bg-sidebar/95 px-2 pt-1.5 pb-[max(.5rem,env(safe-area-inset-bottom))] shadow-[0_-10px_32px_rgba(15,23,42,0.06)] backdrop-blur-xl md:hidden"
         aria-label="Navegação principal mobile"
       >
-        <div className="grid grid-cols-5 gap-0.5">
+        <div className="grid grid-cols-5 gap-0.5 installed:min-h-14 short-screen:installed:min-h-12">
           {mobileLinks.map((link) => {
             const active = isLinkActive(pathname, link.href);
             const Icon = link.icon;

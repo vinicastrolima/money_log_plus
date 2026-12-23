@@ -1,6 +1,12 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant short-screen (@media (height < 39rem));
+@custom-variant installed {
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    @slot;
+  }
+}
 
 :root {
   color-scheme: dark;
@@ -71,7 +77,8 @@
 
   body {
     min-height: 100%;
-    overflow-x: hidden;
+    /* A janela precisa continuar sendo a referência das barras sticky. */
+    overflow-x: clip;
     overscroll-behavior-x: none;
     background: var(--background);
     color: var(--foreground);

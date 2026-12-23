@@ -79,14 +79,15 @@ export default function CalendarPage() {
     : undefined;
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div className="flex grow flex-col gap-4 max-sm:short-screen:gap-2 sm:gap-6 lg:max-h-[56rem]">
       <PageHeader
         title="Calendário"
-        description="Selecione um dia para consultar ou adicionar transações."
+        description="Selecione um dia para ver ou adicionar transações."
+        className="gap-3 [@media(height<44rem)]:[&_p]:sr-only max-sm:short-screen:[&>div:first-child]:sr-only"
         actions={
-          <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap">
-            <HideValuesToggle />
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <MonthSwitcher
+              className="max-sm:flex-1"
               year={year}
               month0={month0}
               onChange={(y, m) => {
@@ -94,23 +95,24 @@ export default function CalendarPage() {
                 setMonth0(m);
               }}
             />
+            <HideValuesToggle className="max-sm:size-11" />
           </div>
         }
       />
 
-      <div className="card overflow-hidden">
+      <div className="card flex grow shrink-0 flex-col overflow-hidden">
         <div className="grid grid-cols-7 border-b border-border bg-surface">
           {WEEKDAYS_PT.map((weekday) => (
             <div
               key={weekday}
-              className="py-3 text-center text-[11px] font-semibold uppercase tracking-wide text-muted sm:text-xs"
+              className="py-2.5 text-center text-[11px] font-semibold uppercase tracking-wide text-muted max-sm:short-screen:py-2 sm:py-3 sm:text-xs"
             >
               {weekday}
             </div>
           ))}
         </div>
         <div
-          className="grid grid-cols-7 gap-px bg-border"
+          className="grid grow auto-rows-[minmax(2.75rem,1fr)] grid-cols-7 gap-px bg-border md:auto-rows-[minmax(4rem,1fr)] lg:auto-rows-[minmax(6rem,1fr)]"
           role="group"
           aria-label="Dias do mês"
           aria-busy={loading}
@@ -121,7 +123,7 @@ export default function CalendarPage() {
                 <div
                   key={i}
                   className={cn(
-                    "min-h-14 bg-surface sm:min-h-16 lg:min-h-24",
+                    "bg-surface",
                     loading && "motion-safe:animate-pulse"
                   )}
                 />
@@ -147,13 +149,13 @@ export default function CalendarPage() {
                 ].filter(Boolean).join(", ")}
                 aria-current={isToday ? "date" : undefined}
                 className={cn(
-                  "flex min-h-14 min-w-0 flex-col items-center justify-center transition-colors hover:bg-primary-soft focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:min-h-16 lg:min-h-24 lg:items-start lg:justify-start lg:p-2.5",
+                  "flex min-w-0 flex-col items-center justify-center transition-colors hover:bg-primary-soft focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary lg:items-start lg:justify-start lg:p-2.5",
                   isToday ? "bg-surface" : "bg-card"
                 )}
               >
                 <span className="flex w-full flex-col items-center lg:flex-row lg:justify-between">
                   <span className={cn(
-                    "grid size-7 place-items-center rounded-full text-[13px] font-semibold tabular-nums",
+                    "grid size-7 place-items-center rounded-full text-sm font-semibold tabular-nums lg:text-[13px]",
                     isToday && "bg-primary text-primary-foreground"
                   )}>
                     {day}
@@ -177,12 +179,12 @@ export default function CalendarPage() {
             );
           })}
         </div>
-        <div className="flex items-center justify-between gap-3 border-t border-border px-3 py-3 sm:px-5">
+        <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2.5 sm:px-5 sm:py-3">
           {loading ? (
             <span role="status" className="text-xs text-muted">Carregando calendário…</span>
           ) : (
             <div
-              className="grid min-w-0 grid-cols-2 gap-x-2 gap-y-2 text-xs text-muted sm:flex sm:flex-wrap sm:gap-x-4"
+              className="grid min-w-0 grid-cols-[auto_auto] gap-x-3 gap-y-2 text-xs text-muted max-[359px]:gap-x-1.5 max-[359px]:text-[11px] sm:flex sm:flex-wrap sm:gap-x-4"
               role="group"
               aria-label="Legenda do calendário"
             >
