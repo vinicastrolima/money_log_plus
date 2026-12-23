@@ -25,6 +25,7 @@ export function BankReview({ entry, matches, busy, error, close, save }: Props) 
   const [category, setCategory] = useState("");
   const [type, setType] = useState<TxType>("prevista");
   const [target, setTarget] = useState(matches.length ? "" : "new");
+  const selected = matches.find(t => t.id === target);
   const income = entry.direction === "in";
   const restored = entry.decision === "ignore";
 
@@ -44,8 +45,12 @@ export function BankReview({ entry, matches, busy, error, close, save }: Props) 
           <>
             {matches.length > 0 && (
               <div>
-                <Label htmlFor="target">Já existe um lançamento desse valor</Label>
-                <Select id="target" value={target} onChange={e => setTarget(e.target.value)}>
+                <Label htmlFor="target">Sugestões de vínculo</Label>
+                <p id="target-hint" className="mb-2 text-sm text-muted">
+                  {income ? "Entradas" : "Saídas"} do mesmo valor com até 31 dias de diferença.
+                  Confira a data e a descrição antes de vincular.
+                </p>
+                <Select id="target" aria-describedby="target-hint" disabled={busy} value={target} onChange={e => setTarget(e.target.value)}>
                   <option value="">Escolha como registrar</option>
                   {matches.map(t => (
                     <option key={t.id} value={t.id}>
@@ -54,9 +59,16 @@ export function BankReview({ entry, matches, busy, error, close, save }: Props) 
                   ))}
                   <option value="new">Importar como nova transação</option>
                 </Select>
-                <p className="mt-2 text-sm text-muted">
-                  Vincular marca a transação existente como concluída e mantém a data e a categoria originais.
-                </p>
+                {selected && (
+                  <div role="status" className="mt-2 rounded-xl bg-primary-soft p-3 text-sm">
+                    <p className="break-words font-semibold">
+                      {formatDateBR(selected.date)} · {selected.credit_card_id ? "Fatura " : ""}{selected.description}
+                    </p>
+                    <p className="mt-1">
+                      Ao confirmar, este lançamento ficará concluído com a data e a categoria originais.
+                    </p>
+                  </div>
+                )}
               </div>
             )}
             {target === "new" && (
@@ -90,10 +102,10 @@ export function BankReview({ entry, matches, busy, error, close, save }: Props) 
           ) : (
             <>
               <Button variant="outline" disabled={busy} onClick={() => save({ action: "ignore" })}>Ignorar</Button>
-              <Button disabled={busy || !target} onClick={() => save(target === "new"
+              <Button disabled={busy || (target !== "new" && !selected)} onClick={() => save(target === "new"
                 ? { action: "import", type, category: category || null }
                 : { action: "link", target })}>
-                {busy ? "Salvando…" : target === "new" ? "Importar" : "Vincular"}
+                {busy ? "Salvando…" : target === "new" ? "Importar" : "Confirmar vínculo"}
               </Button>
             </>
           )}

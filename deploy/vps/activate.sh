@@ -3,6 +3,7 @@
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 [[ $EUID == 0 ]] || { echo 'Execute com sudo.' >&2; exit 1; }
+[[ $# == 0 || ( $# == 1 && $1 == --c6 ) ]] || { echo 'Uso: activate.sh [--c6]' >&2; exit 1; }
 base=/home/deploy/apps/money-log-plus
 host=moneylog.vcldev.com.br
 app=/opt/money-log-plus
@@ -43,6 +44,18 @@ if [[ ! -e "$dest" ]]; then
 fi
 if [[ ! -e /etc/money-log-plus.env ]]; then
   install -m 600 -o root -g root local/app.env "$env_file"
+fi
+schedule=false
+if [[ ${1:-} == --c6 ]]; then
+  if /usr/bin/python3 -I vps/pluggy/configure.py; then
+    schedule=true
+    install -m 644 vps/pluggy/sync_pluggy.py "$app/backend/"
+    install -m 644 vps/pluggy/money-log-pluggy.{service,timer} /etc/systemd/system/
+  elif [[ $? == 2 ]]; then
+    echo 'Configuração do C6 adiada. Execute novamente com --c6 quando tiver os dados.'
+  else
+    exit 1
+  fi
 fi
 install -m 644 vps/$unit /etc/systemd/system/$unit
 old=$(readlink "$app/current" || true)
@@ -95,3 +108,14 @@ for endpoint in auth/v1/user rest/v1/transactions api/open-finance/accounts; do
   [[ $code == 401 ]] || { echo "Falha na verificação de $endpoint (HTTP $code)" >&2; exit 1; }
 done
 printf 'Money Log Plus publicado em https://%s\n' "$host"
+if [[ $schedule == true ]]; then
+  systemctl enable --now money-log-pluggy.timer
+  systemctl is-active --quiet money-log-pluggy.timer
+  systemctl list-timers --no-pager money-log-pluggy.timer
+  if systemctl start money-log-pluggy.service; then
+    echo 'Consulta do C6 confirmada. Abra Contas → Sugestões para revisar.'
+  else
+    echo 'Agendamento ativo, mas a consulta falhou. Confira Contas → Sincronizar e a autorização no Passport.' >&2
+    exit 1
+  fi
+fi

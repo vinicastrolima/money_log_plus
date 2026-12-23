@@ -11,6 +11,7 @@ User=money-log-plus
 WorkingDirectory=/opt/money-log-plus/current
 Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 EnvironmentFile=/etc/money-log-plus.env
+EnvironmentFile=-/etc/money-log-plus/pluggy-schedule.env
 ExecStart=/usr/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3217
 Restart=on-failure
 RestartSec=5

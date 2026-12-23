@@ -2,7 +2,36 @@
 
 A integração pessoal usa o [Pluggy Passport](https://www.pluggy.ai/passport) para ler **uma conta corrente C6 em reais, de um único titular**. Em `moneylog.vcldev.com.br`, a configuração padrão usa o Supabase Auth da própria VPS. Você entra com o e-mail e a senha do Money Log. Não há iniciação de pagamentos, envio de Pix ou importação das compras individuais de cartão.
 
-## Ativar
+## Agendar a consulta na VPS
+
+Com o [banco local e o build prontos](vps.md), autorize a conta do C6 no [Pluggy Passport](https://meu.pluggy.ai/). Em **Acesso à API**, selecione a conexão e tenha em mãos o Client ID, Client Secret e `itemId`. No terminal da VPS, execute a ativação com a opção de agendamento.
+
+```bash
+sudo bash /home/deploy/apps/money-log-plus/vps/activate.sh --c6
+```
+
+O instalador reutiliza a configuração em `/etc/money-log-plus.env`. Se faltar o titular, informe o e-mail exato do login do Money Log. O instalador confere a conta ativa no banco e salva o UUID. Ele pede somente os campos ausentes da Pluggy, com digitação oculta. Pressione Enter em um campo vazio para adiar a configuração sem salvar dados parciais. A publicação do app pode prosseguir mesmo assim. Para corrigir dados já preenchidos ou escolher entre várias contas correntes, use `sudoedit /etc/money-log-plus.env` e repita o comando acima.
+
+O instalador inicia uma consulta e programa as próximas para 00h15, 06h15, 12h15 e 18h15 de Brasília. O timer do systemd funciona com o app fechado e recupera uma execução perdida após reiniciar a VPS. **Contas → Sugestões** mostra vínculos possíveis para confirmação. O horário da última consulta bem-sucedida aparece ao lado do saldo. Se o extrato mudar durante a revisão, recarregue as sugestões e confira o lançamento novamente.
+
+O serviço isolado recebe `rest.env` como credencial do systemd e emite um token de 60 segundos para o titular com o papel `authenticated`. O Next.js não recebe a chave de assinatura. A consulta passa por HTTPS local, na mesma rota autenticada do botão Sincronizar. O serviço solicita uma resposta sem extrato e não chama a rota de revisão. O arquivo privado `/etc/money-log-plus/pluggy-schedule.env` identifica o titular do agendamento para o serviço e o app.
+
+Para conferir o agendamento e o resultado da última execução, rode na VPS
+
+```bash
+systemctl list-timers --all money-log-pluggy.timer
+sudo journalctl -u money-log-pluggy.service -n 12 --no-pager
+```
+
+Para suspender as consultas agendadas, execute os comandos abaixo e mantenha `PLUGGY_AUTO_SYNC=false` para consultar apenas pelo botão. Isso preserva o histórico.
+
+```bash
+sudo systemctl disable --now money-log-pluggy.timer
+sudo rm -f /etc/money-log-plus/pluggy-schedule.env
+sudo systemctl restart money-log-plus
+```
+
+## Configuração manual e outros ambientes
 
 1. Confira onde está o banco. A [instalação integral na VPS](vps.md) já inclui a Pluggy em [schema.sql](../supabase/schema.sql). Para uma instalação anterior sem essas tabelas, faça o backup e aplique apenas a [migração da Pluggy](../supabase/migrations/20261223000100_pluggy.sql) no banco ativo. Na VPS, reaplique as [permissões locais](../deploy/vps/db/permissions.sql) após a migração. Na alternativa com Supabase Cloud, siga o [guia de backup da nuvem](backup-supabase.md) e use o SQL Editor do projeto.
 2. No [Passport](https://passport.pluggy.ai/), conecte o C6 pelo Open Finance e confirme a autorização no banco. Em **Acesso via API**, crie o acesso pessoal e selecione apenas a conexão necessária. Guarde o Client ID e o Client Secret. Em **Conexões na API**, aguarde a disponibilização e copie o `itemId` do C6. Veja o [guia de uso pessoal](https://docs.pluggy.ai/pt/docs/guides/meu-pluggy-personal-use).
@@ -23,7 +52,7 @@ PLUGGY_AUTO_SYNC=false
 
 ## Consultar e revisar
 
-A consulta lê o que a Pluggy já recebeu do banco. **Dados de** mostra a atualização informada pela Pluggy quando disponível. **Consulta em** mostra quando o Money Log buscou os dados. Os horários e a janela de 30 dias seguem Brasília. Quando `PLUGGY_AUTO_SYNC=true`, abrir Contas inicia uma consulta se ainda não houve sincronização bem-sucedida naquele dia. Com o app fechado, nenhuma tarefa é agendada. Depois de uma consulta bem-sucedida, aguarde um minuto para repetir.
+A consulta lê o que a Pluggy já recebeu do banco. **Dados de** mostra a atualização informada pela Pluggy quando disponível. **Consulta em** mostra quando o Money Log buscou os dados. Os horários e a janela de 30 dias seguem Brasília. Sem o timer, `PLUGGY_AUTO_SYNC=true` consulta ao abrir Contas se ainda não houve sucesso naquele dia. Com o agendamento configurado, abrir Contas lê apenas a cópia local. Depois de uma consulta bem-sucedida, aguarde um minuto para repetir.
 
 O extrato mostra os últimos 30 dias da consulta, apenas movimentos [efetivados](https://docs.pluggy.ai/en/docs/products/transactions) com valor diferente de zero. A identificação de Pix prioriza os campos da instituição e pode usar o texto da descrição quando o tipo não é específico. A consulta por si só não altera os totais do mês.
 

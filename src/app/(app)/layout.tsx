@@ -4,6 +4,7 @@ import { AppTutorial } from "@/components/app-tutorial";
 import { DataProvider } from "@/components/data-provider";
 import { bankAccess } from "@/lib/pluggy/access";
 import { Nav } from "@/components/nav";
+import { NotificationInvite } from "@/components/notification-center";
 
 export default async function AppLayout({
   children,
@@ -34,6 +35,7 @@ export default async function AppLayout({
           className="flex min-w-0 flex-auto flex-col outline-none md:flex-1"
         >
           <div className="app-content mx-auto flex w-full min-w-0 max-w-[90rem] grow flex-col">
+            <NotificationInvite userId={user.id} />
             {children}
           </div>
         </main>

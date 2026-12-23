@@ -4,7 +4,7 @@ import * as React from "react";
 import { usePathname } from "next/navigation";
 import {
   AlarmClock, Bell, BellRing, CalendarDays, Check, CheckCheck,
-  ChevronRight, CircleAlert, CircleCheck, Eye, LoaderCircle,
+  ChevronRight, CircleAlert, CircleCheck, Eye, LoaderCircle, X,
 } from "lucide-react";
 import { useData } from "@/components/data-provider";
 import { TransactionModal } from "@/components/transaction-modal";
@@ -13,8 +13,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Modal } from "@/components/ui/modal";
 import { useHideValues } from "@/lib/hide-values";
 import {
-  dueNotifications, notificationDetails, notificationStorageKey,
-  parseNotificationState, pendingDeviceAlerts, updateNotificationState,
+  dueNotifications, notificationAccess, notificationDetails, notificationStorageKey,
+  parseNotificationState, pendingDeviceAlerts, shouldInvite, updateNotificationState,
   type DuePeriod, type NotificationState,
 } from "@/lib/notifications";
 import { cn, formatDateBR, toISODate } from "@/lib/utils";
@@ -37,7 +37,12 @@ function snapshot(key: string) {
   }
 }
 
-function save(key: string, active: string[], changes: Partial<NotificationState>) {
+function useNotificationState(key: string) {
+  const raw = React.useSyncExternalStore(subscribe, () => snapshot(key), () => null);
+  return React.useMemo(() => parseNotificationState(raw), [raw]);
+}
+
+function save(key: string, active: string[] | null, changes: Partial<NotificationState>) {
   const next = updateNotificationState(parseNotificationState(snapshot(key)), active, changes);
   const raw = JSON.stringify(next);
   try {
@@ -59,9 +64,15 @@ function subscribeDay(onChange: () => void) {
 }
 
 function devicePermission() {
-  return window.isSecureContext && typeof window.Notification?.requestPermission === "function"
-    ? window.Notification.permission
-    : "unsupported";
+  return notificationAccess({
+    secure: window.isSecureContext,
+    userAgent: navigator.userAgent,
+    maxTouchPoints: navigator.maxTouchPoints,
+    standalone: ("standalone" in navigator && navigator.standalone === true)
+      || window.matchMedia("(display-mode: standalone)").matches,
+    permission: typeof window.Notification?.requestPermission === "function"
+      ? window.Notification.permission : undefined,
+  });
 }
 
 async function showDeviceAlert() {
@@ -78,10 +89,9 @@ async function showDeviceAlert() {
   }
 }
 
-function useDeviceAlerts(storageKey: string, ids: string[], enabled: boolean) {
-  const permission = React.useSyncExternalStore(subscribe, devicePermission, () => "unsupported");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState(false);
+function useDeviceDelivery(storageKey: string, ids: string[], enabled: boolean) {
+  const permission = React.useSyncExternalStore(subscribe, devicePermission, () => null);
+  const [failed, setFailed] = React.useState(false);
   const active = enabled && permission === "granted";
 
   React.useEffect(() => {
@@ -92,6 +102,7 @@ function useDeviceAlerts(storageKey: string, ids: string[], enabled: boolean) {
       const pending = pendingDeviceAlerts(parseNotificationState(snapshot(storageKey)), ids);
       if (!pending.length) return;
       await showDeviceAlert();
+      setFailed(false);
       save(storageKey, ids, { sent: pending });
     }
     // Releia os IDs dentro do bloqueio para evitar avisos duplicados entre abas.
@@ -100,47 +111,97 @@ function useDeviceAlerts(storageKey: string, ids: string[], enabled: boolean) {
       : Promise.resolve().then(notify);
     void task.catch(() => {
       if (!cancelled) {
-        save(storageKey, ids, { enabled: false });
-        setError(true);
+        save(storageKey, null, { enabled: false });
+        setFailed(true);
       }
     });
     return () => { cancelled = true; };
   }, [active, ids, storageKey]);
+  return failed && !active;
+}
+
+const instructions = {
+  "install-ios": "No Safari, toque em Compartilhar → Adicionar à Tela de Início. Abra pelo ícone e toque em Ativar.",
+  "unsupported-ios": "Use o iOS ou iPadOS 16.4 ou posterior e abra o app pela Tela de Início.",
+  "denied-ios": "Em Ajustes → Notificações → Money Log Plus, permita as notificações e volte ao app.",
+  denied: "Permita notificações para este site nas configurações do navegador e volte ao app.",
+  insecure: "Abra o site usando HTTPS para ativar as notificações.",
+  unsupported: "Este navegador não oferece notificações. Você ainda pode consultar os avisos no sino.",
+};
+
+export function NotificationInvite({ userId }: { userId: string }) {
+  const pathname = usePathname();
+  return pathname === "/"
+    ? <DeviceAlertSettings key={userId} storageKey={notificationStorageKey(userId)} invite />
+    : null;
+}
+
+function DeviceAlertSettings({ storageKey, invite = false, failed = false }: {
+  storageKey: string;
+  invite?: boolean;
+  failed?: boolean;
+}) {
+  const state = useNotificationState(storageKey);
+  const permission = React.useSyncExternalStore(subscribe, devicePermission, () => null);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState("");
+  if (!permission || (invite && !shouldInvite(state, permission))) return null;
+  const active = state.enabled && permission === "granted";
+  const canToggle = permission === "default" || permission === "granted";
 
   async function toggle() {
-    setError(false);
+    if (active) {
+      save(storageKey, null, { enabled: false, inviteDismissed: true });
+      return;
+    }
+    setError("");
     setBusy(true);
     try {
-      const granted = !active && (permission === "granted" ||
-        await Notification.requestPermission() === "granted");
-      save(storageKey, ids, { enabled: granted });
+      const result = permission === "granted" ? permission : await Notification.requestPermission();
+      if (result === "default") setError("Permissão pendente. Toque em Ativar e escolha Permitir.");
+      save(storageKey, null, { enabled: result === "granted" });
     } catch {
-      setError(true);
+      setError("Não foi possível ativar os avisos. Tente novamente.");
     } finally {
       setBusy(false);
     }
   }
 
-  if (permission === "unsupported") return null;
+  const description = !canToggle ? instructions[permission]
+    : error || (failed ? "O dispositivo não exibiu o aviso. Tente ativar novamente."
+      : "Lembretes com o app aberto, sem exibir valores ou descrições.");
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-surface-muted p-3.5">
+    <div className={cn(
+      "flex flex-wrap items-center gap-2 rounded-2xl p-3.5 sm:gap-3",
+      invite ? "mb-(--page-gap) border border-primary/25 bg-primary-soft" : "mb-4 bg-surface-muted",
+    )}>
       <BellRing size={18} className="hidden shrink-0 text-primary sm:block" aria-hidden />
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold">Avisos neste dispositivo</p>
-        <p className="mt-1 text-xs leading-5 text-muted" role="status">
-          {permission === "denied" ? "Permita notificações nas configurações do navegador."
-            : error ? "Não foi possível ativar os avisos. Tente novamente."
-            : "Com o app aberto, sem exibir valores ou descrições."}
-        </p>
+      <div className="min-w-0 flex-[1_1_11rem]">
+        <p className="text-sm font-semibold">{invite ? "Avisos de vencimento" : "Avisos neste dispositivo"}</p>
+        <p className="mt-1 text-xs leading-5 text-muted" role="status">{description}</p>
       </div>
-      {permission !== "denied" && (
-        <Button
-          type="button" size="sm" variant={active ? "outline" : "primary"}
-          onClick={toggle} disabled={busy}
-          aria-label={active ? "Desativar avisos neste dispositivo" : "Ativar avisos neste dispositivo"}
-        >
-          {busy ? "Aguarde" : active ? "Desativar" : "Ativar"}
-        </Button>
+      {(canToggle || invite) && (
+        <div className="ml-auto flex items-center gap-1">
+          {canToggle && (
+            <Button
+              type="button" size="sm" variant={active ? "outline" : "primary"}
+              onClick={toggle} disabled={busy}
+              aria-label={invite ? "Ativar avisos de vencimento"
+                : active ? "Desativar avisos neste dispositivo" : "Ativar avisos neste dispositivo"}
+            >
+              {busy ? "Aguarde" : active ? "Desativar" : "Ativar"}
+            </Button>
+          )}
+          {invite && (
+            <Button
+              type="button" size="icon" variant="ghost" disabled={busy}
+              aria-label="Dispensar convite de notificações"
+              onClick={() => save(storageKey, null, { inviteDismissed: true })}
+            >
+              <X size={18} aria-hidden />
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -167,8 +228,7 @@ function Center({ userId }: { userId: string }) {
   const [retrying, setRetrying] = React.useState(false);
   const today = React.useSyncExternalStore(subscribeDay, () => toISODate(new Date()), () => "");
   const storageKey = notificationStorageKey(userId);
-  const raw = React.useSyncExternalStore(subscribe, () => snapshot(storageKey), () => null);
-  const state = React.useMemo(() => parseNotificationState(raw), [raw]);
+  const state = useNotificationState(storageKey);
   const alerts = React.useMemo(
     () => today && !loading && !ledgerUnavailable
       ? dueNotifications(transactions, creditCards, userId, today)
@@ -176,7 +236,7 @@ function Center({ userId }: { userId: string }) {
     [today, loading, ledgerUnavailable, transactions, creditCards, userId]
   );
   const ids = React.useMemo(() => alerts.map(item => item.id), [alerts]);
-  const deviceAlerts = useDeviceAlerts(storageKey, ids, state.enabled);
+  const deliveryFailed = useDeviceDelivery(storageKey, ids, state.enabled);
   const read = new Set(state.read);
   const count = ids.filter(id => !read.has(id)).length;
   const unread = count === 1 ? "1 não lida" : `${count} não lidas`;
@@ -206,6 +266,7 @@ function Center({ userId }: { userId: string }) {
             open title="Notificações" className="max-w-xl"
             inactive={!!selected} onClose={() => { setOpen(false); setEditing(null); }}
           >
+            <DeviceAlertSettings storageKey={storageKey} failed={deliveryFailed} />
             {loading ? (
               <p className="flex items-center gap-2 py-6 text-sm text-muted" role="status">
                 <LoaderCircle size={16} className="animate-spin" aria-hidden />
@@ -309,9 +370,6 @@ function Center({ userId }: { userId: string }) {
                   })}
                 </ul>
               </>
-            )}
-            {deviceAlerts && !loading && !ledgerUnavailable && (
-              <div className="mt-4">{deviceAlerts}</div>
             )}
           </Modal>
           <TransactionModal

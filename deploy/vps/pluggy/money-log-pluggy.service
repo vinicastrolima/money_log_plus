@@ -1,0 +1,26 @@
+[Unit]
+Description=Money Log Plus (consulta do C6 via Pluggy)
+After=network-online.target nginx.service money-log-plus.service
+Wants=network-online.target
+Requires=nginx.service money-log-plus.service
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+EnvironmentFile=/etc/money-log-plus/pluggy-schedule.env
+LoadCredential=rest.env:/etc/money-log-plus/rest.env
+ExecStart=/usr/bin/python3 -I /opt/money-log-plus/backend/sync_pluggy.py
+TimeoutStartSec=75
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0077

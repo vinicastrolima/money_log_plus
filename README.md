@@ -13,7 +13,7 @@ Aplicação web para organizar finanças pessoais, acompanhar o orçamento do m�
 
 - Painel em preto e roxo com resultado mensal, evolução das entradas e saídas e orçamento diário.
 - Central de notificações com atrasos, vencimentos do dia e dos próximos três dias. Toque no sino para marcar avisos como lidos ou abrir o lançamento.
-- Avisos opcionais no dispositivo com a aplicação aberta e permissão do navegador. O texto é genérico, sem valores nem descrições. As preferências e os avisos lidos ficam no navegador por usuário.
+- Ative os avisos de vencimento no Painel ou no topo do sino. No iPhone, abra o app pelo ícone da Tela de Início. Os avisos funcionam com a aplicação aberta e permissão do navegador. O texto é genérico, sem valores nem descrições. As preferências e os avisos lidos ficam no navegador por usuário.
 - Animações que respeitam a preferência de reduzir movimento do dispositivo.
 - Integração opcional com a conta corrente do C6 Bank, saldo e revisão de Pix.
 - Calendário e lista de transações com filtros e busca.

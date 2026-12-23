@@ -79,7 +79,8 @@ cd /home/deploy/apps/money-log-plus
 A [ativação](../deploy/vps/activate.sh) chama o [instalador dos serviços de dados](../deploy/vps/db/install.sh). Na primeira execução, o instalador confere o cluster desligado e seus checksums, copia o banco para `/var/lib/money-log-plus/data` e testa as APIs locais. O usuário do sistema `money-log-db` tem acesso administrativo pelo socket privado `/run/money-log-db`. A instalação preserva o diretório de dados ativo em novas execuções.
 
 - Os executáveis do GoTrue e do PostgREST ficam em `/opt/money-log-plus/backend`. As configurações ficam em `/etc/money-log-plus/auth.env` e `/etc/money-log-plus/rest.env`, com permissão 600.
-- O Next.js usa `/opt/money-log-plus/current`, que aponta para uma versão em `/opt/money-log-plus/releases`. A primeira ativação copia `local/app.env` para `/etc/money-log-plus.env`. Se o arquivo de produção já existir, ele será preservado. Confira o par de variáveis públicas e `MONEY_LOG_ORIGIN=https://moneylog.vcldev.com.br`. Para configurar a [Pluggy](pluggy.md) após o corte, edite esse arquivo com `sudoedit` e reinicie `money-log-plus`.
+- O Next.js usa `/opt/money-log-plus/current`, que aponta para uma versão em `/opt/money-log-plus/releases`. A primeira ativação copia `local/app.env` para `/etc/money-log-plus.env`. Por padrão, o arquivo de produção existente é preservado. Confira o par de variáveis públicas e `MONEY_LOG_ORIGIN=https://moneylog.vcldev.com.br`.
+- Para [agendar as consultas do C6](pluggy.md#agendar-a-consulta-na-vps), use `sudo bash vps/activate.sh --c6`. Essa opção completa os campos ausentes da Pluggy no arquivo privado e instala o timer. A ativação comum mantém o agendamento que já existir.
 - Para uma atualização de interface, repita apenas o build e a ativação. Não gere chaves novas nem repita a importação. Aplique futuras migrações SQL no banco ativo com backup recente e confira as permissões locais.
 
 ## 4. Validar antes de encerrar o uso da nuvem

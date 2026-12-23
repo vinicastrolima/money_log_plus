@@ -43,19 +43,29 @@ export async function snapshot(ctx: ApiContext, summaryOnly = false) {
     balance: row.balance, updated_at: row.updated_at, synced_at: row.synced_at,
   };
   if (summaryOnly) return json({ account });
-  const entries = row ? await fetchAllRows<BankEntry>((from, to) =>
-    ctx.supabase.from("pluggy_entries")
-      .select("id,date,description,amount,direction,is_pix,decision,transaction_id")
-      .eq("user_id", ctx.user.id).eq("account_id", row.account_id)
-      .eq("seen_at", row.synced_at)
-      .order("date", { ascending: false }).order("id").range(from, to)
-  ) : [];
-  const autoSyncDue = process.env.PLUGGY_AUTO_SYNC === "true" &&
+  // Um vínculo continua reservado mesmo depois de sair da janela de 30 dias.
+  const [entries, linked] = row ? await Promise.all([
+    fetchAllRows<BankEntry>((from, to) =>
+      ctx.supabase.from("pluggy_entries")
+        .select("id,date,description,amount,direction,is_pix,decision,transaction_id")
+        .eq("user_id", ctx.user.id).eq("account_id", row.account_id)
+        .eq("seen_at", row.synced_at)
+        .order("date", { ascending: false }).order("id").range(from, to)
+    ),
+    fetchAllRows<{ transaction_id: string }>((from, to) =>
+      ctx.supabase.from("pluggy_entries").select("transaction_id")
+        .eq("user_id", ctx.user.id).not("transaction_id", "is", null)
+        .order("transaction_id").range(from, to)
+    ),
+  ]) : [[], []];
+  const linkedTransactionIds = linked.map(link => link.transaction_id);
+  const scheduled = process.env.PLUGGY_SCHEDULED_FOR === ctx.user.id;
+  const autoSyncDue = !scheduled && process.env.PLUGGY_AUTO_SYNC === "true" &&
     (!row || statementPeriod(new Date(row.synced_at)).to !== statementPeriod(new Date()).to);
-  return json({ account, entries, autoSyncDue });
+  return json({ account, entries, linkedTransactionIds, autoSyncDue, scheduled });
 }
 
-export async function syncStatement(ctx: ApiContext) {
+export async function syncStatement(ctx: ApiContext, minimal = false) {
   const previous = await currentAccount(ctx);
   const now = new Date();
   if (previous && now.getTime() - Date.parse(previous.synced_at) < 60000) {
@@ -74,5 +84,6 @@ export async function syncStatement(ctx: ApiContext) {
     p_updated: result.updatedAt, p_synced: now.toISOString(), p_entries: result.transactions,
   });
   if (error) return storageError();
+  if (minimal) return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
   return snapshot(ctx);
 }

@@ -33,10 +33,11 @@ function setup() {
     from: vi.fn().mockReturnThis(),
     select: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
+    not: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
     limit: vi.fn().mockReturnThis(),
     maybeSingle: vi.fn().mockResolvedValue({ data: row }),
-    range: vi.fn().mockResolvedValue({ data: [bank] }),
+    range: vi.fn().mockResolvedValue({ data: [] }),
     rpc: vi.fn().mockResolvedValue({ error: null }),
   };
   auth.mockResolvedValue({ user: { id: owner }, supabase: db });
@@ -50,6 +51,7 @@ beforeEach(() => {
   vi.stubEnv("PLUGGY_ITEM_ID", "item");
   vi.stubEnv("PLUGGY_ACCOUNT_ID", "");
   vi.stubEnv("PLUGGY_AUTO_SYNC", "false");
+  vi.stubEnv("PLUGGY_SCHEDULED_FOR", "");
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-04-01T02:55:00Z"));
 });
@@ -93,12 +95,46 @@ describe("Open Finance", () => {
     expect(db.eq).toHaveBeenCalledWith("user_id", owner);
     expect(db.eq).toHaveBeenCalledWith("item_id", "item");
     vi.stubEnv("PLUGGY_AUTO_SYNC", "true");
+    db.range.mockResolvedValueOnce({ data: [bank] })
+      .mockResolvedValueOnce({ data: [{ transaction_id: "link-anterior" }] });
     expect(await (await entries(new Request(url))).json()).toMatchObject({
-      entries: [bank], autoSyncDue: false,
+      entries: [bank], linkedTransactionIds: ["link-anterior"], autoSyncDue: false,
     });
     vi.setSystemTime(new Date("2026-04-01T03:00:00Z"));
     expect(await (await entries(new Request(url))).json()).toMatchObject({ autoSyncDue: true });
     expect(fetchStatement).not.toHaveBeenCalled();
+  });
+
+  it("não duplica a consulta ao abrir Contas se a VPS já agenda para o titular", async () => {
+    const db = setup();
+    db.maybeSingle.mockResolvedValue({ data: null });
+    vi.stubEnv("PLUGGY_AUTO_SYNC", "true");
+    vi.stubEnv("PLUGGY_SCHEDULED_FOR", owner);
+    expect(await (await entries(new Request(url))).json()).toEqual({
+      account: null, entries: [], linkedTransactionIds: [], scheduled: true, autoSyncDue: false,
+    });
+    vi.stubEnv("PLUGGY_SCHEDULED_FOR", "outro");
+    expect(await (await entries(new Request(url))).json()).toMatchObject({
+      scheduled: false, autoSyncDue: true,
+    });
+    expect(fetchStatement).not.toHaveBeenCalled();
+  });
+
+  it("a consulta agendada não devolve dados nem decide vínculos, mesmo com Pix", async () => {
+    const db = setup();
+    vi.mocked(fetchStatement).mockResolvedValueOnce({
+      accountId: "private-id", updatedAt: null, balance: 82.34, transactions: [{
+        externalId: "pix", date: bank.date, description: "Pix", amount: 42, direction: "out", isPix: true,
+      }],
+    });
+    const req = post();
+    req.headers.set("Prefer", "return=minimal");
+    const result = await sync(req);
+    expect(result.status).toBe(204);
+    expect(await result.text()).toBe("");
+    expect(db.rpc).toHaveBeenCalledExactlyOnceWith("save_pluggy_statement",
+      expect.objectContaining({ p_entries: [expect.objectContaining({ isPix: true })] }));
+    expect(db.range).not.toHaveBeenCalled();
   });
 
   it("consulta 30 datas de Brasília e grava saldo e extrato juntos", async () => {

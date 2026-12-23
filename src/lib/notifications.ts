@@ -65,6 +65,7 @@ export interface NotificationState {
   read: string[];
   sent: string[];
   enabled: boolean;
+  inviteDismissed: boolean;
 }
 
 export function notificationStorageKey(userId: string) {
@@ -76,10 +77,38 @@ export function parseNotificationState(raw: string | null): NotificationState {
     Array.isArray(list) ? list.filter((id): id is string => typeof id === "string") : [];
   try {
     const saved = raw && JSON.parse(raw);
-    return { read: ids(saved?.read), sent: ids(saved?.sent), enabled: saved?.enabled === true };
+    return {
+      read: ids(saved?.read), sent: ids(saved?.sent),
+      enabled: saved?.enabled === true, inviteDismissed: saved?.inviteDismissed === true,
+    };
   } catch {
-    return { read: [], sent: [], enabled: false };
+    return { read: [], sent: [], enabled: false, inviteDismissed: false };
   }
+}
+
+export function notificationAccess(device: {
+  secure: boolean;
+  userAgent: string;
+  maxTouchPoints: number;
+  standalone: boolean;
+  permission?: NotificationPermission;
+}) {
+  if (!device.secure) return "insecure";
+  const ios = /iPad|iPhone|iPod/.test(device.userAgent)
+    || (/Macintosh/.test(device.userAgent) && device.maxTouchPoints > 1);
+  if (ios && !device.standalone) return "install-ios";
+  if (ios && !device.permission) return "unsupported-ios";
+  if (ios && device.permission === "denied") return "denied-ios";
+  return device.permission ?? "unsupported";
+}
+
+export function shouldInvite(
+  state: NotificationState,
+  access: ReturnType<typeof notificationAccess>,
+) {
+  if (state.inviteDismissed) return false;
+  return access === "install-ios" || access === "default"
+    || (access === "granted" && !state.enabled);
 }
 
 export function pendingDeviceAlerts(state: NotificationState, active: string[]) {
@@ -91,15 +120,17 @@ export function pendingDeviceAlerts(state: NotificationState, active: string[]) 
 /** Guarda apenas IDs de avisos e preferências de leitura e envio. */
 export function updateNotificationState(
   state: NotificationState,
-  active: string[],
+  active: string[] | null,
   changes: Partial<NotificationState>
 ): NotificationState {
-  const keep = new Set(active);
+  // Preferências podem mudar antes de os vencimentos carregarem.
+  const keep = active === null ? null : new Set(active);
   const merge = (previous: string[], added: string[] = []) =>
-    [...new Set([...previous, ...added])].filter(id => keep.has(id));
+    [...new Set([...previous, ...added])].filter(id => !keep || keep.has(id));
   return {
     read: merge(state.read, changes.read),
     sent: merge(state.sent, changes.sent),
     enabled: changes.enabled ?? state.enabled,
+    inviteDismissed: changes.inviteDismissed ?? state.inviteDismissed,
   };
 }

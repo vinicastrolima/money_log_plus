@@ -20,7 +20,9 @@ export interface BankEntry {
 export interface Statement {
   account: BankAccount | null;
   entries: BankEntry[];
+  linkedTransactionIds: string[];
   autoSyncDue: boolean;
+  scheduled: boolean;
 }
 
 export type Review =

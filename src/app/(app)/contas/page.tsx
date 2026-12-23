@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, ExternalLink, Landmark, RefreshCw } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, Clock3, ExternalLink, Landmark, Link2, RefreshCw } from "lucide-react";
 import { useData } from "@/components/data-provider";
 import { BankReview } from "@/components/bank-review";
 import { bankTime } from "@/components/bank-summary";
@@ -9,6 +9,7 @@ import { HideValuesToggle } from "@/components/hide-values-toggle";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Modal } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { useHideValues } from "@/lib/hide-values";
 import { possibleMatches, type BankEntry, type Review, type Statement } from "@/lib/pluggy/statement";
@@ -17,6 +18,8 @@ import { cn, formatCurrency, formatDateBR } from "@/lib/utils";
 const passport = "https://passport.pluggy.ai";
 const decisions = { import: "Importado", link: "Vinculado", ignore: "Ignorado" };
 
+class ReviewConflict extends Error {}
+
 async function fetchBank(path: "transactions" | "sync", body?: object, signal?: AbortSignal): Promise<Statement> {
   const res = await fetch("/api/open-finance/" + path, {
     cache: "no-store", signal, method: body ? "POST" : "GET",
@@ -24,6 +27,7 @@ async function fetchBank(path: "transactions" | "sync", body?: object, signal?: 
     body: body && JSON.stringify(body),
   });
   if (res.status === 401) throw new Error("Sessão expirada. Entre novamente.");
+  if (res.status === 409 && path === "transactions" && body) throw new ReviewConflict();
   const result = await res.json();
   if (!res.ok) throw new Error(result.error || "Não foi possível consultar o extrato.");
   return result;
@@ -68,6 +72,7 @@ function BankStatement() {
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState("all");
   const [active, setActive] = useState<BankEntry | null>(null);
+  const [conflict, setConflict] = useState(false);
   const account = data?.account;
 
   useEffect(() => {
@@ -77,7 +82,9 @@ function BankStatement() {
       try {
         const current = await fetchBank("transactions", undefined, signal);
         setData(current);
-        if (current.autoSyncDue && !signal.aborted) setData(await fetchBank("sync", {}, signal));
+        if (!current.scheduled && current.autoSyncDue && !signal.aborted) {
+          setData(await fetchBank("sync", {}, signal));
+        }
       } catch (e) {
         if (!signal.aborted) setError(message(e));
       } finally {
@@ -88,8 +95,30 @@ function BankStatement() {
     return () => controller.abort();
   }, []);
 
-  async function submit(review?: Review) {
+  // Uma consulta agendada pode mudar o extrato durante a revisão. Releia
+  // a cópia local e os lançamentos sem repetir o POST nem consultar a Pluggy.
+  async function reloadSuggestions() {
     if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const [current] = await Promise.all([fetchBank("transactions"), refresh()]);
+      setData(current);
+      setConflict(false);
+      if (active) {
+        const next = current.entries.find(e => e.id === active.id && e.decision === active.decision);
+        setActive(next ?? null);
+        if (!next) setNotice("Essa movimentação já foi revisada ou saiu do extrato.");
+      }
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submit(review?: Review) {
+    if (busy || conflict) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -105,19 +134,36 @@ function BankStatement() {
         setNotice("Extrato sincronizado. Revise os movimentos antes de importar.");
       }
     } catch (e) {
-      setError(message(e));
+      if (e instanceof ReviewConflict) setConflict(true);
+      else setError(message(e));
     } finally {
       setBusy(false);
     }
   }
 
   const matches = useMemo(() => {
-    const linked = new Set((data?.entries ?? []).map(e => e.transaction_id ?? ""));
+    const linked = new Set(data?.linkedTransactionIds);
+    data?.entries.forEach(e => { if (e.transaction_id) linked.add(e.transaction_id); });
     return new Map(data?.entries.filter(e => !e.decision)
       .map(e => [e.id, possibleMatches(e, transactions, linked)]));
   }, [transactions, data]);
+  const suggested = [...matches.values()].filter(options => options.length > 0).length;
   const rows = data?.entries.filter(e => filter === "all" ||
-    (filter === "pix" ? e.is_pix : !e.decision)) ?? [];
+    (filter === "pix" && e.is_pix) || (filter === "review" && !e.decision) ||
+    (filter === "suggested" && matches.get(e.id)?.length)) ?? [];
+  const needsReload = conflict || ledgerUnavailable;
+  const reloadPrompt = (
+    <div className="space-y-3">
+      <p role="alert" className="text-sm">
+        {conflict ? "O extrato ou os lançamentos mudaram. Confira os dados atualizados antes de confirmar."
+          : "Recarregue os lançamentos para conferir as sugestões de vínculo."}
+      </p>
+      <Button disabled={busy} onClick={reloadSuggestions}>
+        <RefreshCw size={16} className={busy ? "animate-spin" : ""} />
+        {busy ? "Recarregando…" : "Recarregar sugestões"}
+      </Button>
+    </div>
+  );
 
   return (
     <div className="space-y-(--page-gap)">
@@ -125,7 +171,7 @@ function BankStatement() {
         inlineActions
         actions={<>
           <HideValuesToggle className="size-11" />
-          <Button className="max-sm:px-3" disabled={busy} onClick={() => submit()}>
+          <Button className="max-sm:px-3" disabled={busy || conflict} onClick={() => submit()}>
             <RefreshCw size={16} className={busy && !active ? "animate-spin" : ""} />
             {busy && !active ? "Consultando…" : "Sincronizar"}
           </Button>
@@ -141,6 +187,11 @@ function BankStatement() {
           </p>
         </div>
         <div className="space-y-1 text-xs text-muted sm:text-right sm:text-sm">
+          {data?.scheduled && (
+            <p className="flex items-center gap-1.5 font-semibold text-primary sm:justify-end">
+              <Clock3 size={15} aria-hidden /> Consulta automática a cada 6 horas
+            </p>
+          )}
           {account?.updated_at && <p>Dados de {bankTime(account.updated_at)}</p>}
           <p>{account ? "Consulta em " + bankTime(account.synced_at) : busy ? "Consultando…" : "Sem consulta disponível"}</p>
           <a href={passport} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
@@ -150,7 +201,7 @@ function BankStatement() {
       </Card>
       {!active && error && <p role="alert" className="text-sm text-expense">{error}</p>}
       {notice && <p role="status" className="text-sm text-income">{notice}</p>}
-      {ledgerUnavailable && <p role="alert">Recarregue a página para consultar os lançamentos existentes antes de importar.</p>}
+      {!active && needsReload && reloadPrompt}
       {!account ? (
         <EmptyState title={busy ? "Carregando extrato…" : "Nenhuma sincronização concluída"}
           description="Sincronize para consultar os últimos 30 dias. O orçamento só muda após sua revisão." />
@@ -161,9 +212,10 @@ function BankStatement() {
               <h2 className="font-semibold">Extrato · 30 dias</h2>
               <p className="text-xs text-muted">Somente movimentações efetivadas até a consulta</p>
             </div>
-            <div className="flex w-full gap-1 sm:w-auto" role="group" aria-label="Filtrar extrato">
-              {[["all", "Tudo"], ["pix", "Pix"], ["review", "A revisar (" + matches.size + ")"]].map(([key, label]) =>
-                <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}
+            <div className="grid w-full grid-cols-2 gap-1 min-[460px]:flex sm:w-auto" role="group" aria-label="Filtrar extrato">
+              {[["all", "Tudo"], ["pix", "Pix"], ["review", `A revisar (${matches.size})`],
+                ["suggested", `Sugestões (${suggested})`]].map(([key, label]) =>
+                <button type="button" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}
                   className={cn("min-h-11 grow rounded-lg px-2 py-2 text-sm font-semibold sm:px-3", filter === key
                     ? "bg-primary-soft text-primary" : "text-muted hover:bg-surface-muted")}>{label}</button>
               )}
@@ -175,9 +227,10 @@ function BankStatement() {
               const income = e.direction === "in";
               const Icon = income ? ArrowDownLeft : ArrowUpRight;
               const canReview = !e.decision || e.decision === "ignore";
+              const options = matches.get(e.id);
               return (
                 <li key={e.id}>
-                  <button type="button" disabled={!canReview || busy || loading || ledgerUnavailable}
+                  <button type="button" disabled={!canReview || busy || loading || needsReload}
                     onClick={() => { setActive(e); setError(""); setNotice(""); }}
                     className="flex w-full items-center gap-2 px-(--panel-pad) py-3.5 text-left enabled:hover:bg-surface sm:gap-3 short-screen:py-2.5">
                     <span className={cn("hidden rounded-full p-2 sm:block", income ? "bg-income-bg text-income" : "bg-expense-bg text-expense")}><Icon size={18} /></span>
@@ -185,8 +238,15 @@ function BankStatement() {
                       <span className="block truncate text-sm font-medium sm:text-base">{e.description}</span>
                       <span className="block text-xs text-muted">
                         {formatDateBR(e.date)}{e.is_pix ? " · Pix" : ""}
-                        {Boolean(matches.get(e.id)?.length) && <span className="text-warning"> · Possível duplicata</span>}
                       </span>
+                      {options && options.length > 0 && (
+                        <span className="mt-1 flex items-center gap-1 text-xs font-medium text-primary">
+                          <Link2 size={14} className="shrink-0" aria-hidden />
+                          <span className="truncate">
+                            {options.length === 1 ? `Sugestão · ${options[0].description}` : `${options.length} sugestões de vínculo`}
+                          </span>
+                        </span>
+                      )}
                     </span>
                     <span className="min-w-0 max-w-[47%] text-right">
                       <span className={cn("block text-sm font-semibold tabular-nums [overflow-wrap:anywhere] sm:text-base", income ? "text-income" : "text-expense")}>
@@ -204,7 +264,13 @@ function BankStatement() {
           </ul>
         </Card>
       )}
-      {active && <BankReview entry={active} matches={matches.get(active.id) ?? []}
+      {active && needsReload && (
+        <Modal open title="Atualizar revisão" onClose={() => { if (!busy) setActive(null); }}>
+          {reloadPrompt}
+          {error && <p role="alert" className="mt-3 text-sm text-expense">{error}</p>}
+        </Modal>
+      )}
+      {active && !needsReload && <BankReview entry={active} matches={matches.get(active.id) ?? []}
         error={error} busy={busy} save={submit} close={() => { setActive(null); setError(""); }} />}
     </div>
   );
