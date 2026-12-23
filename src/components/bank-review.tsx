@@ -23,7 +23,7 @@ export function BankReview({ entry, matches, busy, error, close, save }: Props) 
   const { hidden } = useHideValues();
   const { categories } = useData();
   const [category, setCategory] = useState("");
-  const [type, setType] = useState<TxType>("prevista");
+  const [type, setType] = useState<TxType>(entry.direction === "out" ? "diaria" : "prevista");
   const [target, setTarget] = useState(matches.length ? "" : "new");
   const selected = matches.find(t => t.id === target);
   const income = entry.direction === "in";

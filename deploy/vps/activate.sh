@@ -113,6 +113,9 @@ for endpoint in auth/v1/user rest/v1/transactions api/open-finance/accounts; do
 done
 printf 'Money Log Plus publicado em https://%s\n' "$host"
 if [[ $schedule == true ]]; then
+  # Substitui apenas a função de sincronização, sem reprocessar o histórico.
+  runuser -u money-log-db -- /usr/lib/postgresql/16/bin/psql -Xqw -v ON_ERROR_STOP=1 \
+    -h /run/money-log-db -p 5487 -U postgres -d money_log_plus < vps/pluggy/auto.sql
   systemctl enable --now money-log-pluggy.path money-log-pluggy.timer
   systemctl restart money-log-pluggy.timer
   systemctl is-active --quiet money-log-pluggy.timer

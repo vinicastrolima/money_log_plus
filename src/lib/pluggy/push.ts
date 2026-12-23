@@ -48,10 +48,10 @@ async function pending(ctx: ApiContext) {
   if (process.env.PLUGGY_ACCOUNT_ID?.trim()) query = query.eq("account_id", process.env.PLUGGY_ACCOUNT_ID.trim());
   const { data, error } = await query.order("synced_at", {ascending:false}).limit(1).maybeSingle();
   if (error || !data) throw Error();
-  return (await fetchAllRows<{id:string}>((from,to) => ctx.supabase.from("pluggy_entries")
-    .select("id").eq("user_id", ctx.user.id).eq("account_id", data.account_id)
-    .eq("seen_at", data.synced_at).eq("is_pix", true).is("decision", null)
-    .order("id").range(from,to))).map(row => row.id);
+  return (await fetchAllRows<{id:string;decision:string|null}>((from,to) => ctx.supabase.from("pluggy_entries")
+    .select("id,decision").eq("user_id", ctx.user.id).eq("account_id", data.account_id)
+    .eq("seen_at", data.synced_at).eq("is_pix", true)
+    .order("id").range(from,to))).filter(row => !row.decision || row.decision === "import").map(row => row.id);
 }
 
 export function deviceSettings(ctx: ApiContext, body: Record<string,unknown> | null) {

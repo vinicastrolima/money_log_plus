@@ -21,7 +21,7 @@ it("ignora histórico, serializa envios simultâneos e respeita desativação", 
   dir = mkdtempSync(tmpdir()+"/pix-");
   vi.stubEnv("MONEY_PUSH_DIR",dir);
   vi.stubEnv("PLUGGY_ITEM_ID","demo");
-  const rows = [{id:"anterior"}];
+  const rows = [{id:"anterior",decision:"import"}];
   const db = {from:vi.fn().mockReturnThis(),select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),
     order:vi.fn().mockReturnThis(),limit:vi.fn().mockReturnThis(),is:vi.fn().mockReturnThis(),
     maybeSingle:async()=>({data:{account_id:"account",synced_at:"today"}}),range:async()=>({data:rows})};
@@ -29,12 +29,12 @@ it("ignora histórico, serializa envios simultâneos e respeita desativação", 
   const send = vi.mocked(sendNotification).mockResolvedValue({statusCode:201,headers:{},body:""});
   expect(validDevice({...subscription,endpoint:"https://127.0.0.1/"})).toBe(false);
   expect((await deviceSettings(ctx,{subscription,action:"on"})).ok).toBe(true);
-  rows.push({id:"novo"});
+  rows.push({id:"novo",decision:"import"},{id:"ignorado",decision:"ignore"});
   await Promise.all([notifyPix(ctx),notifyPix(ctx)]);
   expect(send).toHaveBeenCalledTimes(1);
   expect(send.mock.calls[0][1]).toBe(JSON.stringify({id:"novo"}));
   await deviceSettings(ctx,{subscription,action:"off"});
-  rows.push({id:"outro"});
+  rows.push({id:"outro",decision:"import"});
   await notifyPix(ctx);
   expect(send).toHaveBeenCalledTimes(1);
 });

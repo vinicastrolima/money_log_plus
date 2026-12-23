@@ -54,7 +54,13 @@ PLUGGY_AUTO_SYNC=false
 
 A consulta lê o que a Pluggy já recebeu do banco. **Dados de** mostra a atualização informada pela Pluggy quando disponível. **Consulta em** mostra quando o Money Log buscou os dados. Os horários e a janela de 30 dias seguem Brasília. Sem o timer, `PLUGGY_AUTO_SYNC=true` consulta ao abrir Contas se ainda não houve sucesso naquele dia. Com o agendamento configurado, abrir Contas lê apenas a cópia local. Depois de uma consulta bem-sucedida, aguarde um minuto para repetir.
 
-O extrato mostra os últimos 30 dias da consulta, apenas movimentos [efetivados](https://docs.pluggy.ai/en/docs/products/transactions) com valor diferente de zero. A identificação de Pix prioriza os campos da instituição e pode usar o texto da descrição quando o tipo não é específico. A consulta por si só não altera os totais do mês.
+O extrato mostra os últimos 30 dias da consulta, apenas movimentos [efetivados](https://docs.pluggy.ai/en/docs/products/transactions) com valor diferente de zero. A identificação de Pix prioriza os campos da instituição e pode usar o texto da descrição quando o tipo não é específico. O primeiro extrato de uma conta serve de referência. Depois, cada ID novo de saída vira gasto diário concluído e cada Pix recebido vira receita concluída. Movimentos já vistos continuam com a decisão anterior, inclusive os ainda sem decisão.
+
+Em **Contas → Sem categoria**, toque em **Categorizar** para editar o lançamento. As próximas movimentações do mesmo titular com a mesma direção e descrição bancária usam a categoria do lançamento mais recente já classificado. A comparação ignora maiúsculas e diferenças de espaços. Descrições genéricas como Pix não ensinam uma categoria.
+
+Uma transação manual ainda sem vínculo do mesmo valor e direção dentro de 31 dias deixa o movimento para revisão. Pagamentos de fatura, estornos, investimentos e transferências próprias reconhecidos pelo texto também ficam para revisão. Descrições ambíguas podem exigir correção. Compras individuais no cartão de crédito ainda não são consultadas.
+
+Na VPS, a ativação com `--c6` atualiza a função do banco com [auto.sql](../deploy/vps/pluggy/auto.sql). Em bancos antigos com o esquema Pluggy já instalado, aplique esse arquivo depois da migração inicial.
 
 - **Importar** cria uma transação concluída com a categoria escolhida. Para saídas, escolha se conta no gasto diário.
 - **Vincular** marca um lançamento existente como concluído sem alterar sua data, categoria ou descrição. As sugestões têm valor e direção iguais em até 31 dias de diferença. Confirme a descrição e a data, pois pode haver compras de mesmo valor. Para uma fatura que já entrou no orçamento, vincule o pagamento correspondente ou ignore a movimentação.

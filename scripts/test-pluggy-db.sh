@@ -33,6 +33,7 @@ create function auth.uid() returns uuid language sql stable as
 grant usage on schema auth to authenticated;
 \i supabase/schema.sql
 \i supabase/migrations/20261223000100_pluggy.sql
+\i deploy/vps/pluggy/auto.sql
 grant select on categories to authenticated;
 grant select, insert, update, delete on transactions, credit_cards to authenticated;
 insert into auth.users (id) values ('00000000-0000-0000-0000-000000000001'),
@@ -117,6 +118,31 @@ begin
     perform review_pluggy_entry(skipped,next_sync,'import');
     assert false, 'importação de item fora do período';
   exception when raise_exception then assert sqlerrm='stale_entry'; end;
+end;
+$$;
+do $$
+declare
+  entries jsonb := '[
+    {"externalId":"d1","date":"2026-02-10","amount":14,"direction":"out","description":"Padaria Centro","isPix":true},
+    {"externalId":"d2","date":"2026-02-10","amount":28,"direction":"out","description":"Manual","isPix":true},
+    {"externalId":"d3","date":"2026-02-10","amount":54,"direction":"out","description":"Pagamento fatura","isPix":false},
+    {"externalId":"d4","date":"2026-02-10","amount":90,"direction":"in","description":"Pix João","isPix":true}
+  ]';
+  cat uuid;
+begin
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+  select id into strict cat from categories where user_id=auth.uid() and kind in ('expense','both') limit 1;
+  insert into transactions(user_id,date,amount,direction) values(auth.uid(),'2026-02-09',28,'out');
+  perform save_pluggy_statement('c6','item',0,null,'2026-02-10',entries);
+  perform save_pluggy_statement('c6','item',0,null,'2026-02-11',entries);
+  assert (select count(*)=1 from transactions where description='Padaria Centro' and type='diaria' and category_id is null and status='concluido');
+  assert (select count(*)=1 from transactions where amount=28);
+  assert (select count(*)=2 from pluggy_entries where external_id in ('d2','d3') and decision is null);
+  assert exists(select from transactions where description='Pix João' and direction='in' and type='prevista');
+  update transactions set category_id=cat where description='Padaria Centro';
+  entries := entries || '[{"externalId":"d5","date":"2026-02-11","amount":17,"direction":"out","description":"PADARIA  CENTRO","isPix":false}]'::jsonb;
+  perform save_pluggy_statement('c6','item',0,null,'2026-02-12',entries);
+  assert exists(select from transactions where amount=17 and category_id=cat);
 end;
 $$;
 SQL

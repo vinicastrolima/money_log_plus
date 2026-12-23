@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, ChevronRight, Clock3, ExternalLink, Landmark, Link2, RefreshCw } from "lucide-react";
 import { useData } from "@/components/data-provider";
+import { TransactionModal } from "@/components/transaction-modal";
 import { PixPush } from "@/components/pix-push";
 import { BankReview } from "@/components/bank-review";
 import { bankTime } from "@/components/bank-summary";
@@ -75,6 +76,10 @@ function BankStatement() {
   const [active, setActive] = useState<BankEntry | null>(null);
   const [conflict, setConflict] = useState(false);
   const account = data?.account;
+  const [editing, setEditing] = useState<string | null>(null);
+  const byId = useMemo(() => new Map(transactions.map(t => [t.id, t])), [transactions]);
+  const pendingCategory = (entry: BankEntry) => entry.decision === "import" &&
+    !!entry.transaction_id && byId.get(entry.transaction_id)?.category_id === null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -87,11 +92,13 @@ function BankStatement() {
         const id = new URLSearchParams(window.location.search).get("pix");
         if (id) {
           const entry = current.entries.find(e => e.id === id && e.is_pix);
-          if (entry && !entry.decision) setActive(entry);
+          if (entry?.decision === "import" && entry.transaction_id) setEditing(entry.transaction_id);
+          else if (entry && !entry.decision) setActive(entry);
           else setNotice(entry ? "Este Pix já foi revisado." : "Pix indisponível no extrato atual.");
           window.history.replaceState(null, "", "/contas");
         } else if (!current.scheduled && current.autoSyncDue && !signal.aborted) {
           setData(await fetchBank("sync", {}, signal));
+          await refresh();
         }
       } catch (e) {
         if (!signal.aborted) setError(message(e));
@@ -101,7 +108,7 @@ function BankStatement() {
     }
     void load();
     return () => controller.abort();
-  }, []);
+  }, [refresh]);
 
   // Uma consulta agendada pode mudar o extrato durante a revisão. Releia
   // a cópia local e os lançamentos sem repetir o POST nem consultar a Pluggy.
@@ -139,7 +146,8 @@ function BankStatement() {
         setNotice(review.action === "restore" ? "Movimento devolvido à revisão." : "Revisão salva.");
       } else if (!review) {
         setData(await fetchBank("sync", {}));
-        setNotice("Extrato sincronizado. Revise os movimentos antes de importar.");
+        await refresh();
+        setNotice("Extrato atualizado. Confira as categorias e os possíveis vínculos.");
       }
     } catch (e) {
       if (e instanceof ReviewConflict) setConflict(true);
@@ -157,6 +165,7 @@ function BankStatement() {
   }, [transactions, data]);
   const suggested = [...matches.values()].filter(options => options.length > 0).length;
   const rows = data?.entries.filter(e => filter === "all" ||
+    (filter === "category" && pendingCategory(e)) ||
     (filter === "pix" && e.is_pix) || (filter === "review" && !e.decision) ||
     (filter === "suggested" && matches.get(e.id)?.length)) ?? [];
   const needsReload = conflict || ledgerUnavailable;
@@ -175,7 +184,7 @@ function BankStatement() {
 
   return (
     <div className="space-y-(--page-gap)">
-      <PageHeader title="Contas" description="Consulte o extrato e escolha o que entra no orçamento."
+      <PageHeader title="Contas" description="Novas saídas entram como gasto diário. Possíveis duplicatas ficam para revisão."
         inlineActions
         actions={<>
           <HideValuesToggle className="size-11" />
@@ -213,7 +222,7 @@ function BankStatement() {
       {!active && needsReload && reloadPrompt}
       {!account ? (
         <EmptyState title={busy ? "Carregando extrato…" : "Nenhuma sincronização concluída"}
-          description="Sincronize para consultar os últimos 30 dias. O orçamento só muda após sua revisão." />
+          description="Sincronize para consultar os últimos 30 dias. A primeira consulta não importa o histórico." />
       ) : (
         <Card className="overflow-hidden p-0">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-(--panel-pad) short-screen:gap-1">
@@ -221,9 +230,10 @@ function BankStatement() {
               <h2 className="font-semibold">Extrato · 30 dias</h2>
               <p className="text-xs text-muted">Somente movimentações efetivadas até a consulta</p>
             </div>
-            <div className="grid w-full grid-cols-2 gap-1 min-[460px]:flex sm:w-auto" role="group" aria-label="Filtrar extrato">
+            <div className="grid w-full grid-cols-2 gap-1 sm:flex sm:flex-wrap sm:w-auto" role="group" aria-label="Filtrar extrato">
               {[["all", "Tudo"], ["pix", "Pix"], ["review", `A revisar (${matches.size})`],
-                ["suggested", `Sugestões (${suggested})`]].map(([key, label]) =>
+                ["suggested", `Sugestões (${suggested})`],
+                ["category", `Sem categoria (${data?.entries.filter(pendingCategory).length ?? 0})`]].map(([key, label]) =>
                 <button type="button" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}
                   className={cn("min-h-11 grow rounded-lg px-2 py-2 text-sm font-semibold sm:px-3", filter === key
                     ? "bg-primary-soft text-primary" : "text-muted hover:bg-surface-muted")}>{label}</button>
@@ -235,12 +245,13 @@ function BankStatement() {
             {rows.map(e => {
               const income = e.direction === "in";
               const Icon = income ? ArrowDownLeft : ArrowUpRight;
-              const canReview = !e.decision || e.decision === "ignore";
+              const imported = e.decision === "import" && e.transaction_id && byId.get(e.transaction_id);
+              const canReview = !!imported || !e.decision || e.decision === "ignore";
               const options = matches.get(e.id);
               return (
                 <li key={e.id}>
                   <button type="button" disabled={!canReview || busy || loading || needsReload}
-                    onClick={() => { setActive(e); setError(""); setNotice(""); }}
+                    onClick={() => { if (imported) setEditing(imported.id); else setActive(e); setError(""); setNotice(""); }}
                     className="flex w-full items-center gap-2 px-(--panel-pad) py-3.5 text-left enabled:hover:bg-surface sm:gap-3 short-screen:py-2.5">
                     <span className={cn("hidden rounded-full p-2 sm:block", income ? "bg-income-bg text-income" : "bg-expense-bg text-expense")}><Icon size={18} /></span>
                     <span className="min-w-0 flex-1">
@@ -262,7 +273,7 @@ function BankStatement() {
                         {income ? "+" : "−"}{formatCurrency(e.amount, hidden)}
                       </span>
                       <span className={cn("block text-xs", canReview ? "text-primary" : "text-muted")}>
-                        {e.decision ? decisions[e.decision] : "Revisar"}
+                        {pendingCategory(e) ? "Categorizar" : e.decision ? decisions[e.decision] : "Revisar"}
                       </span>
                     </span>
                     {canReview && <ChevronRight size={15} className="shrink-0 text-muted" />}
@@ -272,6 +283,9 @@ function BankStatement() {
             })}
           </ul>
         </Card>
+      )}
+      {editing && !loading && byId.has(editing) && (
+        <TransactionModal open transaction={byId.get(editing)} onClose={() => setEditing(null)} />
       )}
       {active && needsReload && (
         <Modal open title="Atualizar revisão" onClose={() => { if (!busy) setActive(null); }}>
